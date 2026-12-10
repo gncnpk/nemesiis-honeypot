@@ -66,7 +66,11 @@ def load_config(path=None):
     if not found:
         return host, port, log_path
     cfg = configparser.ConfigParser()
-    cfg.read(found)
+    try:
+        cfg.read(found)
+    except configparser.Error as e:
+        print(f"Warning: bad config {found}: {e}, using defaults", flush=True)
+        return host, port, log_path
     if cfg.has_section("server"):
         host = cfg.get("server", "host", fallback=host)
         port = cfg.getint("server", "port", fallback=port)

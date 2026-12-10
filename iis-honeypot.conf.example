@@ -3,12 +3,10 @@
 #   python3 iis-honeypot.py --config /etc/iis-honeypot.conf
 #
 # Everything here is optional. Unset / commented values use the
-# built-in defaults. Environment variables override this file,
-# and command-line flags override both.
-#   HONEYPOT_REPORTING=1
-#   ABUSEIPDB_API_KEY=...
-#   SPAMHAUS_API_KEY=...
-
+# built-in defaults. There is only one reporting config, the
+# [reporting] section below. Do not put env vars in this file,
+# they go in systemd as Environment= lines, or in your shell.
+# Command-line flags override this file.
 [server]
 # Listen address and port. Port 8081 is used in the README so it
 # does not fight a real web server on 80/443.
