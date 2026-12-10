@@ -12,6 +12,7 @@ This honeypot does not run Windows, .NET, or IIS. It emulates IIS 10.0 on a Debi
 - Returns `Server: Microsoft-IIS/10.0`, `X-Powered-By: ASP.NET`, `X-AspNet-Version: 4.0.30319`
 - Logs every request as JSON to stdout and `/var/log/iis-honeypot.log`
 - Flags likely NemesIIS / Exchange / SharePoint probes: `.aspx`, `.ashx`, `.asmx`, `/owa`, `/ecp`, `/exchange`, `/ews`, `/_layouts`, `/sharepoint`, `/aspnet_client`, `/app_code`, runtime compilation, `__VIEWSTATE`, autodiscover, PowerShell, and more
+- Echoes a NemesIIS scanner marker back, without running anything: if a request contains `nemesiis-<hex>` in the URL, the honeypot returns `X-Marker: nemesiis-<hex>` with a 200 and a normal ASPX page. That is what a vulnerable IIS server would do when the injected code sets the header, so scanners that check for the marker see a hit. The injected code is never executed.
 - Listens on port 8081 by default, so it does not fight a real web server on 80/443
 
 ## Run it
@@ -26,6 +27,12 @@ curl -i http://127.0.0.1:8081/
 curl -i http://127.0.0.1:8081/default.aspx
 curl -i http://127.0.0.1:8081/iisstart.png
 ```
+
+Test the marker echo, use any hex value:
+```
+curl -i "http://127.0.0.1:8081/test%20nemesiis-aa5bd392/default.aspx"
+```
+That should return `200` and `X-Marker: nemesiis-aa5bd392`.
 
 Logs:
 ```
