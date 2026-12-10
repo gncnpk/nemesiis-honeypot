@@ -10,17 +10,163 @@ Log: JSON lines to stdout, and to /var/log/iis-honeypot.log if writable,
 Run: python3 iis-honeypot.py --port 8081
 Test: curl -i http://127.0.0.1:8080/
       curl -i http://127.0.0.1:8080/default.aspx
+
+Optional automated reporting, off by default:
+  HONEYPOT_REPORTING=1 ABUSEIPDB_API_KEY=<key> SPAMHAUS_API_KEY=<key> \
+      python3 iis-honeypot.py --port 8081
+Only a real NemesIIS exploit attempt is reported, once per IP per 24h.
+See README.md, Automated reporting, and iis-honeypot.conf.example.
+
+Config file, optional, in this order:
+  --config <path>, /etc/iis-honeypot.conf, ./iis-honeypot.conf
+Env vars override the config file, command-line flags override both.
 """
 import argparse
+import configparser
 import datetime
 import json
+import os
 import re
 import socket
 import sys
+import threading
+import time
 import urllib.parse
+import urllib.request
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOG_PATH = "/var/log/iis-honeypot.log"
+
+# --- Automated reporting, off by default ---------------------------------
+# AbuseIPDB: POST https://api.abuseipdb.com/api/v2/report, form data,
+#   Key header, categories 21 (Web App Attack) and 15 (Hacking).
+# Spamhaus Threat Intel Community: POST
+#   https://submit.spamhaus.org/portal/api/v1/submissions/add/ip
+#   Bearer token, JSON threat_type "attack", reason max 255 chars.
+# Both need an account and an API key. Neither key is in this file.
+# Enable with HONEYPOT_REPORTING=1 plus the key(s) you want to use.
+# A submission is not a guaranteed blocklist entry, either service
+# reviews it against its own criteria.
+REPORTING_ENABLED = os.environ.get("HONEYPOT_REPORTING", "0") == "1"
+ABUSEIPDB_API_KEY = os.environ.get("ABUSEIPDB_API_KEY", "")
+SPAMHAUS_API_KEY = os.environ.get("SPAMHAUS_API_KEY", "")
+REPORT_DEDUP_SECONDS = 24 * 3600
+_reported = {}
+_reported_lock = threading.Lock()
+
+DEFAULT_CONFIG_PATHS = ["/etc/iis-honeypot.conf", "./iis-honeypot.conf"]
+
+def load_config(path=None):
+    """Load an INI config file, return (host, port, log_path)."""
+    global LOG_PATH, REPORTING_ENABLED, ABUSEIPDB_API_KEY, SPAMHAUS_API_KEY, REPORT_DEDUP_SECONDS
+    host, port, log_path = "0.0.0.0", 8080, LOG_PATH
+    candidates = [path] if path else DEFAULT_CONFIG_PATHS
+    found = next((c for c in candidates if c and pathlib_exists(c)), None)
+    if not found:
+        return host, port, log_path
+    cfg = configparser.ConfigParser()
+    cfg.read(found)
+    if cfg.has_section("server"):
+        host = cfg.get("server", "host", fallback=host)
+        port = cfg.getint("server", "port", fallback=port)
+        log_path = cfg.get("server", "log_path", fallback=log_path)
+    if cfg.has_section("reporting"):
+        REPORTING_ENABLED = cfg.getboolean("reporting", "enabled", fallback=REPORTING_ENABLED)
+        REPORT_DEDUP_SECONDS = cfg.getint("reporting", "dedup_seconds", fallback=REPORT_DEDUP_SECONDS)
+        if not os.environ.get("ABUSEIPDB_API_KEY"):
+            ABUSEIPDB_API_KEY = cfg.get("reporting", "abuseipdb_api_key", fallback="").strip()
+        if not os.environ.get("SPAMHAUS_API_KEY"):
+            SPAMHAUS_API_KEY = cfg.get("reporting", "spamhaus_api_key", fallback="").strip()
+    LOG_PATH = log_path
+    # Env vars override the config file.
+    if os.environ.get("HONEYPOT_REPORTING") in ("1", "true", "yes"):
+        REPORTING_ENABLED = True
+    if os.environ.get("ABUSEIPDB_API_KEY"):
+        ABUSEIPDB_API_KEY = os.environ["ABUSEIPDB_API_KEY"]
+    if os.environ.get("SPAMHAUS_API_KEY"):
+        SPAMHAUS_API_KEY = os.environ["SPAMHAUS_API_KEY"]
+    return host, port, log_path
+
+def pathlib_exists(c):
+    try:
+        import os as _os
+        return _os.path.isfile(c)
+    except OSError:
+        return False
+
+def _is_exploit_attempt(decoded_path, body=b""):
+    # Stricter than the log flag. A plain .aspx 404, a Censys 404 test,
+    # or a generic secretscan sweep is NOT reported. Only a payload
+    # that actually tries the NemesIIS runtime-compilation trick.
+    s = (decoded_path + " " + body.decode("utf-8", "ignore")).lower()
+    if "nemesiis-" in s:
+        return True
+    if "httpcontext.current.response" in s:
+        return True
+    if "asp.netwebadminfiles" in s and "default.aspx" in s:
+        return True
+    return False
+
+def _report_one(service, ip, decoded_path):
+    try:
+        if service == "abuseipdb":
+            data = urllib.parse.urlencode({
+                "ip": ip,
+                "categories": "21,15",
+                "comment": (
+                    "NemesIIS CVE-2026-142748 exploit attempt against "
+                    "IIS honeypot: " + decoded_path[:200]
+                )[:1024],
+            }).encode()
+            req = urllib.request.Request(
+                "https://api.abuseipdb.com/api/v2/report", data=data,
+                headers={"Key": ABUSEIPDB_API_KEY,
+                         "Accept": "application/json"},
+                method="POST")
+        else:
+            data = json.dumps({
+                "threat_type": "attack",
+                "reason": (
+                    "NemesIIS CVE-2026-142748 exploit attempt against "
+                    "IIS honeypot"
+                )[:255],
+                "source": {"object": ip},
+            }).encode()
+            req = urllib.request.Request(
+                "https://submit.spamhaus.org/portal/api/v1/submissions/add/ip",
+                data=data,
+                headers={"Authorization": "Bearer " + SPAMHAUS_API_KEY,
+                         "Content-Type": "application/json"},
+                method="POST")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            status = r.status
+        log_event({"report": service, "src": ip, "status": "ok",
+                   "http_status": status})
+    except Exception as e:
+        log_event({"report": service, "src": ip, "status": "failed",
+                   "error": str(e)[:200]})
+
+def _maybe_report(ip, decoded_path, body=b""):
+    if not REPORTING_ENABLED:
+        return
+    if not _is_exploit_attempt(decoded_path, body):
+        return
+    if ip.startswith(("10.", "192.168.", "172.16.", "127.", "::1")):
+        return
+    now = time.time()
+    with _reported_lock:
+        last = _reported.get(ip, 0)
+        if now - last < REPORT_DEDUP_SECONDS:
+            return
+        _reported[ip] = now
+    # Background thread, never blocks the HTTP response.
+    for service, key in (("abuseipdb", ABUSEIPDB_API_KEY),
+                         ("spamhaus", SPAMHAUS_API_KEY)):
+        if key:
+            threading.Thread(target=_report_one,
+                             args=(service, ip, decoded_path),
+                             daemon=True).start()
 
 SUSPICIOUS_PATHS = [
     ".aspx", ".ashx", ".asmx", ".axd", ".config",
@@ -136,6 +282,8 @@ class Handler(BaseHTTPRequestHandler):
             "suspicious": hits,
             "nemesiis_likely": bool(hits),
         })
+        _maybe_report(self.client_address[0],
+                      urllib.parse.unquote(self.path), body)
         # Always behave like a default IIS site, never execute anything.
         # Default document is C:\\inetpub\\wwwroot\\iisstart.htm, 703 bytes on a
         # fresh IIS 10 install, with iisstart.png and iisstart.css alongside it.
@@ -215,9 +363,20 @@ class Server6(Server):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="0.0.0.0")
-    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--host", default=None)
+    ap.add_argument("--port", type=int, default=None)
+    ap.add_argument("--config", default=None,
+                    help="Config file, default /etc/iis-honeypot.conf then ./iis-honeypot.conf")
+    ap.add_argument("--enable-reporting", action="store_true",
+                    help="Enable AbuseIPDB/Spamhaus reporting, same as HONEYPOT_REPORTING=1")
     args = ap.parse_args()
+    cfg_host, cfg_port, _cfg_log = load_config(args.config)
+    global REPORTING_ENABLED, LOG_PATH
+    if args.enable_reporting:
+        REPORTING_ENABLED = True
+    host = args.host or cfg_host
+    port = args.port if args.port is not None else cfg_port
+    args.host, args.port = host, port
     cls = Server6 if ":" in args.host else Server
     srv = cls((args.host, args.port), Handler)
     print(f"IIS honeypot listening on {args.host}:{args.port}, log {LOG_PATH}", flush=True)

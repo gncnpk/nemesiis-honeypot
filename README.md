@@ -15,6 +15,50 @@ This honeypot does not run Windows, .NET, or IIS. It emulates IIS 10.0 on a Debi
 - Echoes a NemesIIS scanner marker back, without running anything: if a request contains `nemesiis-<hex>` in the URL, the honeypot returns `X-Marker: nemesiis-<hex>` with a 200 and a normal ASPX page. That is what a vulnerable IIS server would do when the injected code sets the header, so scanners that check for the marker see a hit. The injected code is never executed.
 - Listens on port 8081 by default, so it does not fight a real web server on 80/443
 
+## Config
+
+Copy the example and edit it. The script looks for a config file in this order: `--config <path>`, `/etc/iis-honeypot.conf`, then `./iis-honeypot.conf`. Everything is optional, unset values use the built-in defaults.
+
+```
+cp iis-honeypot.conf.example /etc/iis-honeypot.conf
+```
+
+```
+python3 iis-honeypot.py --config /etc/iis-honeypot.conf
+```
+
+`iis-honeypot.conf.example` has every option with a comment:
+
+```
+[server]
+host = 0.0.0.0
+port = 8081
+log_path = /var/log/iis-honeypot.log
+
+[reporting]
+enabled = false
+dedup_seconds = 86400
+abuseipdb_api_key =
+spamhaus_api_key =
+```
+
+Environment variables override the config file, and command-line flags override both. So `HONEYPOT_REPORTING=1` or `--enable-reporting` turns reporting on even if the config says `enabled = false`, and `--port 8081` wins over the config port.
+
+## Automated reporting
+
+Off by default. Turn it on in the config file, or with `HONEYPOT_REPORTING=1` / `--enable-reporting`, plus an API key for each service you want to use.
+
+- AbuseIPDB: `POST https://api.abuseipdb.com/api/v2/report`, categories 21 (Web App Attack) and 15 (Hacking). Get a key at https://www.abuseipdb.com/account/api
+- Spamhaus Threat Intel Community: `POST https://submit.spamhaus.org/portal/api/v1/submissions/add/ip`, threat type `attack`. Create an account at https://submit.spamhaus.org, then Account, API Key Creation.
+
+What gets reported, and what does not:
+- Reported: only a real NemesIIS exploit attempt, a request with a `nemesiis-` marker, `HttpContext.Current.Response` injection, or a WinSxS `ASP.NETWebAdminFiles/default.aspx` path. Once per IP per 24 hours, so a 22-request burst in 2 seconds is one report, not 22.
+- Not reported: plain `.aspx` 404s, Censys 404 tests, generic secretscan sweeps, or private / localhost addresses.
+- Reports run in a background thread, they never block the HTTP response. Success and failure are logged as JSON, look for `"report": "abuseipdb"` or `"report": "spamhaus"` in the log.
+- A submission is not a guaranteed blocklist entry. Both services review it against their own criteria.
+
+Never put an API key in the script itself. Put it in `/etc/iis-honeypot.conf`, with `chmod 600` on that file, or in the systemd unit as an `Environment=` line.
+
 ## Run it
 
 ```
@@ -53,11 +97,14 @@ Description=IIS NemesIIS honeypot
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/python3 /usr/local/bin/iis-honeypot.py --port 8081
+ExecStart=/usr/bin/python3 /usr/local/bin/iis-honeypot.py --config /etc/iis-honeypot.conf
 Restart=always
 RestartSec=5
 User=nobody
 Group=nogroup
+# Optional, if you do not want keys in the config file:
+# Environment=ABUSEIPDB_API_KEY=
+# Environment=SPAMHAUS_API_KEY=
 
 [Install]
 WantedBy=multi-user.target
@@ -71,6 +118,7 @@ journalctl -u iis-honeypot -f
 ## Files
 
 - `iis-honeypot.py` - the honeypot, Python 3 stdlib only, no dependencies
+- `iis-honeypot.conf.example` - default config file, copy to `/etc/iis-honeypot.conf` and edit
 - `iisstart.png` - the real IIS 10 default page image, 960x600, Microsoft. The honeypot loads it from disk if present, otherwise it falls back to a 1x1 placeholder.
 
 ## Safety
