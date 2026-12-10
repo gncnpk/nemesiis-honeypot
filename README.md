@@ -17,7 +17,7 @@ This honeypot does not run Windows, .NET, or IIS. It emulates IIS 10.0 on a Debi
 ## Run it
 
 ```
-python3 iis_honeypot.py --port 8081
+python3 iis-honeypot.py --port 8081
 ```
 
 Test:
@@ -46,7 +46,7 @@ Description=IIS NemesIIS honeypot
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/python3 /usr/local/bin/iis-honeypot-nemesiis.py --port 8081
+ExecStart=/usr/bin/python3 /usr/local/bin/iis-honeypot.py --port 8081
 Restart=always
 RestartSec=5
 User=nobody
@@ -63,7 +63,7 @@ journalctl -u iis-honeypot -f
 
 ## Files
 
-- `iis_honeypot.py` - the honeypot, Python 3 stdlib only, no dependencies
+- `iis-honeypot.py` - the honeypot, Python 3 stdlib only, no dependencies
 - `iisstart.png` - the real IIS 10 default page image, 960x600, Microsoft. The honeypot loads it from disk if present, otherwise it falls back to a 1x1 placeholder.
 
 ## Safety
