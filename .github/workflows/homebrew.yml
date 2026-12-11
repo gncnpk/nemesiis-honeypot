@@ -1,5 +1,7 @@
 name: Test Homebrew Formula
-
+permissions:
+  contents: read
+  
 on:
   workflow_dispatch:
   push:
