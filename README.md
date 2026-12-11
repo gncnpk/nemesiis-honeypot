@@ -25,6 +25,42 @@ Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk 
 - Logs every request as JSON with `path`, `decoded_path`, `headers`, `raw_request`, `exploit_type`, `response_status`, and `response_marker`. Exploit attempts, NemesIIS, IIS2Bleed, or CVE-2026-105519, are also written in full to a rotating log, `/var/log/iis-honeypot-exploits.log`, 10 MB per file, 5 backups, so you can read full requests without sifting through every Censys / secretscan hit.
 - Listens on port 8081 by default, so it does not fight a real web server on 80/443
 
+## Install
+
+### Debian / Ubuntu, APT repository, recommended
+
+```bash
+curl -fsSL https://gncnpk.github.io/nemesiis-honeypot/apt-repo-public.asc | sudo gpg --dearmor -o /usr/share/keyrings/iis-honeypot.gpg
+echo "deb [signed-by=/usr/share/keyrings/iis-honeypot.gpg] https://gncnpk.github.io/nemesiis-honeypot stable main" | sudo tee /etc/apt/sources.list.d/iis-honeypot.list
+sudo apt update
+sudo apt install iis-honeypot
+```
+
+Updates will come through `apt upgrade` like other packages. The APT repository root has no index page, that is normal, apt uses `dists/stable/Release`.
+
+### Manual packages
+
+Download the package for your distro and `SHA256SUMS` from the [latest release](https://github.com/gncnpk/nemesiis-honeypot/releases/latest), verify, then install:
+
+```bash
+sha256sum -c SHA256SUMS
+sudo apt install ./iis-honeypot_1.0.0_all.deb        # Debian / Ubuntu
+sudo dnf install ./iis-honeypot-1.0.0-1.noarch.rpm   # Fedora / RHEL
+sudo apk add --allow-untrusted ./iis-honeypot_1.0.0_noarch.apk  # Alpine
+```
+
+Fedora COPR repository and Arch AUR package are in progress. Packaging files are in `packaging/fedora/iis-honeypot.spec` and `packaging/arch/PKGBUILD`.
+
+### From source
+
+```bash
+git clone https://github.com/gncnpk/nemesiis-honeypot.git
+cd nemesiis-honeypot
+python3 iis-honeypot.py
+```
+
+Requires Python 3, standard library only.
+
 ## Config
 
 Copy the example and edit it. The script looks for a config file in this order: `--config <path>`, `/etc/iis-honeypot.conf`, then `./iis-honeypot.conf`. Everything is optional, unset values use the built-in defaults.
@@ -132,7 +168,13 @@ journalctl -u iis-honeypot -f
 - `iis-honeypot.conf.example` - default config file, copy to `/etc/iis-honeypot.conf` and edit
 - `iisstart.png` - the real IIS 10 default page image, 960x600, Microsoft. The honeypot loads it from disk if present, otherwise it falls back to a 1x1 placeholder.
 - `SAMPLES.md` - IoCs and counts from this honeypot, updated as new attempts are logged
-- `logs.json` - example logs, in the new log format, with full request, headers, and response
+- `logs.json` - logs, with full request, headers, and response
+- `SECURITY.md` - how to report vulnerabilities in this project
+- `LICENSE` - MIT license
+- `iis-honeypot.1` - man page
+- `nfpm.yaml` - package definition for .deb, .rpm, and .apk builds
+- `packaging/` - systemd unit, install scripts, Arch PKGBUILD, and Fedora spec file
+- `apt-repo-public.asc` - public key for the APT repository
 
 ## Safety
 
