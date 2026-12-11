@@ -1,0 +1,48 @@
+class IisHoneypot < Formula
+  desc "Low-interaction IIS honeypot for defensive research and detection"
+  homepage "https://github.com/gncnpk/nemesiis-honeypot"
+  url "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.0.tar.gz"
+  # TODO: replace with real sha256 of v1.0.0 tarball before publishing tap.
+  # brew fetch --build-from-source iis-honeypot, or shasum -a 256 tarball.
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  license "MIT"
+  head "https://github.com/gncnpk/nemesiis-honeypot.git", branch: "main"
+
+  depends_on "python@3.13"
+
+  def install
+    bin.install "iis-honeypot.py"
+    (share/"iis-honeypot").install "iisstart.png"
+    (share/"iis-honeypot").install "iis-honeypot.conf.example"
+    man1.install "iis-honeypot.1" if File.exist?("iis-honeypot.1")
+    doc.install "README.md", "SECURITY.md"
+    # Config and logs go in var, writable, not etc which Homebrew manages.
+    (var/"log").mkpath
+    (etc/"iis-honeypot").mkpath
+    unless (etc/"iis-honeypot/iis-honeypot.conf").exist?
+      (etc/"iis-honeypot").install "iis-honeypot.conf.example" => "iis-honeypot.conf"
+    end
+  end
+
+  service do
+    run [opt_bin/"iis-honeypot.py", "--config", etc/"iis-honeypot/iis-honeypot.conf"]
+    keep_alive true
+    working_dir var
+    log_path var/"log/iis-honeypot.log"
+    error_log_path var/"log/iis-honeypot.log"
+  end
+
+  def caveats
+    <<~EOS
+      Edit #{etc}/iis-honeypot/iis-honeypot.conf before enabling reporting.
+      Reporting is off by default. Never commit API keys.
+      Start with: brew services start iis-honeypot
+      Logs: #{var}/log/iis-honeypot.log
+      Default port is 8081.
+    EOS
+  end
+
+  test do
+    system "python3", "-m", "py_compile", bin/"iis-honeypot.py"
+  end
+end
