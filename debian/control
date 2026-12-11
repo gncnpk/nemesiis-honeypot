@@ -2,7 +2,7 @@ Source: iis-honeypot
 Section: net
 Priority: optional
 Maintainer: Gavin Phratsachack <me@gnpk.zip>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13), python3
 Standards-Version: 4.7.0
 Homepage: https://github.com/gncnpk/nemesiis-honeypot
 Vcs-Git: https://github.com/gncnpk/nemesiis-honeypot.git
