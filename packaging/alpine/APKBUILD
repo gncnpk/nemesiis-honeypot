@@ -7,6 +7,7 @@ url="https://github.com/gncnpk/nemesiis-honeypot"
 arch="noarch"
 license="MIT"
 depends="python3"
+subpackages="$pkgname-doc $pkgname-openrc"
 install="$pkgname.pre-install $pkgname.post-install"
 source="$pkgname-$pkgver.tar.gz::https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v$pkgver.tar.gz
 	$pkgname.initd
@@ -19,6 +20,7 @@ check() {
 
 package() {
 	install -Dm755 iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot.py"
+	ln -s iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot"
 	install -Dm644 iisstart.png "$pkgdir/usr/share/iis-honeypot/iisstart.png"
 	install -Dm600 iis-honeypot.conf.example "$pkgdir/etc/iis-honeypot.conf"
 	install -Dm644 iis-honeypot.1 "$pkgdir/usr/share/man/man1/iis-honeypot.1"
