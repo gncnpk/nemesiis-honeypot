@@ -1,4 +1,4 @@
-![NemesIIS banner](nemesiis-banner.png)
+![NemesIIS banner](https://raw.githubusercontent.com/gncnpk/nemesiis-honeypot/main/nemesiis-banner.png)
 
 Low-interaction Windows IIS / ASP.NET honeypot, built to log NemesIIS probes.
 
@@ -10,8 +10,8 @@ This honeypot does not run Windows, .NET, or IIS. It emulates IIS 10.0 on a Debi
 
 Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk rules:
 
-- [SAMPLES.md](SAMPLES.md) - IoCs and counts, updated as new attempts are logged.
-- [logs.json](logs.json) - logs, with full request, headers, and response.
+- [SAMPLES.md](https://github.com/gncnpk/nemesiis-honeypot/blob/main/SAMPLES.md) - IoCs and counts, updated as new attempts are logged.
+- [logs.json](https://github.com/gncnpk/nemesiis-honeypot/blob/main/logs.json) - logs, with full request, headers, and response.
 
 ## What it does
 
@@ -27,7 +27,21 @@ Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk 
 
 ## Install
 
-### Debian / Ubuntu, APT repository, recommended
+### PyPI, any platform with Python 3
+
+```bash
+pipx install iis-honeypot
+iis-honeypot --port 8081
+```
+
+Or with pip:
+
+```bash
+pip install iis-honeypot
+iis-honeypot --port 8081
+```
+
+### Debian / Ubuntu, APT repository
 
 ```bash
 curl -fsSL https://gncnpk.github.io/nemesiis-honeypot/apt-repo-public.asc | sudo gpg --dearmor -o /usr/share/keyrings/iis-honeypot.gpg
@@ -37,6 +51,44 @@ sudo apt install iis-honeypot
 ```
 
 Updates will come through `apt upgrade` like other packages. The APT repository root has no index page, that is normal, apt uses `dists/stable/Release`.
+
+### Ubuntu, PPA
+
+Ubuntu 24.04 noble:
+
+```bash
+sudo add-apt-repository ppa:gnpk/iis-honeypot
+sudo apt update
+sudo apt install iis-honeypot
+```
+
+### Fedora / RHEL / openSUSE / Mageia / Amazon Linux, COPR
+
+Fedora, EPEL, CentOS Stream, Mageia, and Amazon Linux:
+
+```bash
+sudo dnf copr enable gavinphratsachack/iis-honeypot
+sudo dnf install iis-honeypot
+```
+
+COPR builds for Fedora 43/44/45, EPEL 9/10, CentOS Stream 9/10, Mageia 9, Amazon Linux 2023/2027, and openSUSE Leap 16.0/Tumbleweed, aarch64 and x86_64. openSUSE users add the COPR repository file for their release from the [COPR project page](https://copr.fedorainfracloud.org/coprs/gavinphratsachack/iis-honeypot/) with zypper, then install `iis-honeypot`.
+
+### Snap Store, Ubuntu and other snapd distros
+
+```bash
+sudo snap install iis-honeypot --edge
+```
+
+Config and logs are in `$SNAP_DATA`, `/var/snap/iis-honeypot/current/` on most systems. The snap runs as a daemon on port 8081, reporting off by default.
+
+### Homebrew, macOS and Linuxbrew
+
+```bash
+brew tap gncnpk/iis-honeypot https://github.com/gncnpk/nemesiis-honeypot
+brew trust gncnpk/iis-honeypot
+brew install iis-honeypot
+brew services start iis-honeypot
+```
 
 ### Manual packages
 
@@ -49,7 +101,7 @@ sudo dnf install ./iis-honeypot-1.0.0-1.noarch.rpm   # Fedora / RHEL
 sudo apk add --allow-untrusted ./iis-honeypot_1.0.0_noarch.apk  # Alpine
 ```
 
-Fedora COPR repository and Arch AUR package are in progress. Packaging files are in `packaging/fedora/iis-honeypot.spec` and `packaging/arch/PKGBUILD`.
+Alpine aports and Arch AUR packages are in progress. Packaging files are in `packaging/alpine/APKBUILD` and `packaging/arch/PKGBUILD`.
 
 ### From source
 
@@ -173,7 +225,10 @@ journalctl -u iis-honeypot -f
 - `LICENSE` - MIT license
 - `iis-honeypot.1` - man page
 - `nfpm.yaml` - package definition for .deb, .rpm, and .apk builds
-- `packaging/` - systemd unit, install scripts, Arch PKGBUILD, and Fedora spec file
+- `packaging/` - systemd unit, install scripts, and distro packaging for Arch, Fedora, Alpine, Debian, and Homebrew
+- `snap/` - Snap Store packaging
+- `Formula/` - Homebrew formula, single-repo tap
+- `pyproject.toml` and `iis_honeypot/` - PyPI packaging
 - `apt-repo-public.asc` - public key for the APT repository
 
 ## Safety
