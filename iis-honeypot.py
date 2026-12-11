@@ -292,7 +292,13 @@ IIS_CSS = b"""body { font-family: Segoe UI, Arial, sans-serif; color: #fff; back
 # Put iisstart.png next to this script, or at /usr/local/bin/iisstart.png,
 # and it will be served. Otherwise fall back to a 1x1 placeholder.
 def _load_png():
-    for cand in ("/usr/local/bin/iisstart.png", "iisstart.png"):
+    _script_dir = os.path.dirname(os.path.abspath(__file__))
+    for cand in (
+        os.path.join(_script_dir, "iisstart.png"),
+        "/usr/share/iis-honeypot/iisstart.png",
+        "/usr/local/bin/iisstart.png",
+        "iisstart.png",
+    ):
         try:
             with open(cand, "rb") as f:
                 return f.read()
