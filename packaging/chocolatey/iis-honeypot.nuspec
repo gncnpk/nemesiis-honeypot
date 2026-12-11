@@ -5,13 +5,13 @@
     <version>1.0.1</version>
     <packageSourceUrl>https://github.com/gncnpk/nemesiis-honeypot</packageSourceUrl>
     <owners>Gavin Phratsachack</owners>
-    <title>iis-honeypot</title>
+    <title>IIS Honeypot</title>
     <authors>Gavin Phratsachack</authors>
     <projectUrl>https://github.com/gncnpk/nemesiis-honeypot</projectUrl>
     <iconUrl>https://raw.githubusercontent.com/gncnpk/nemesiis-honeypot/main/nemesiis-banner.png</iconUrl>
     <licenseUrl>https://github.com/gncnpk/nemesiis-honeypot/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <projectSourceUrl>https://github.com/gncnpk/nemesiis-honeypot</projectSourceUrl>
+    <releaseNotes>https://github.com/gncnpk/nemesiis-honeypot/releases</releaseNotes>
     <docsUrl>https://github.com/gncnpk/nemesiis-honeypot#readme</docsUrl>
     <bugTrackerUrl>https://github.com/gncnpk/nemesiis-honeypot/issues</bugTrackerUrl>
     <tags>honeypot iis security detection</tags>
