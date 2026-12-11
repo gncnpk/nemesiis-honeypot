@@ -53,6 +53,7 @@ Off by default. Turn it on in the config file, or with `HONEYPOT_REPORTING=1` / 
 
 What gets reported, and what does not:
 - Reported: only a real NemesIIS exploit attempt, a request with a `nemesiis-` marker, `HttpContext.Current.Response` injection, or a WinSxS `ASP.NETWebAdminFiles/default.aspx` path. Once per IP per 24 hours, so a 22-request burst in 2 seconds is one report, not 22.
+- Report text, same for both services: `NemesIIS CVE-2026-142748 exploit attempt against IIS honeypot, marker nemesiis-<hex>`. The marker part is omitted if the attempt has no `nemesiis-` marker. The full request path is not sent, it stays in the local log.
 - Not reported: plain `.aspx` 404s, Censys 404 tests, generic secretscan sweeps, or private / localhost addresses.
 - Reports run in a background thread, they never block the HTTP response. Success and failure are logged as JSON, look for `"report": "abuseipdb"` or `"report": "spamhaus"` in the log.
 - A submission is not a guaranteed blocklist entry. Both services review it against their own criteria.
