@@ -1,0 +1,24 @@
+# Maintainer: Gavin Phratsachack <me@gnpk.zip>
+pkgname=iis-honeypot
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Low-interaction IIS honeypot for defensive research and detection"
+arch=('any')
+url="https://github.com/gncnpk/nemesiis-honeypot"
+license=('MIT')
+depends=('python')
+backup=('etc/iis-honeypot.conf')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "$srcdir/nemesiis-honeypot-$pkgver"
+
+  install -Dm755 iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot.py"
+  install -Dm644 iisstart.png "$pkgdir/usr/share/iis-honeypot/iisstart.png"
+  install -Dm600 iis-honeypot.conf.example "$pkgdir/etc/iis-honeypot.conf"
+  install -Dm644 packaging/iis-honeypot.service "$pkgdir/usr/lib/systemd/system/iis-honeypot.service"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 SECURITY.md "$pkgdir/usr/share/doc/$pkgname/SECURITY.md"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
