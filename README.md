@@ -100,7 +100,9 @@ iis-honeypot --port 8081
 
 Requires Python, Scoop installs it as a dependency. Set `log_path` in your config to a writable Windows path.
 
-Winget manifests are in `packaging/winget/`, submission to microsoft/winget-pkgs is in progress.
+Windows executable, no Python needed: download `iis-honeypot-windows.zip` from the [latest release](https://github.com/gncnpk/nemesiis-honeypot/releases/latest), unzip, run `iis-honeypot.exe --port 8081`.
+
+Winget submission is pending review, [microsoft/winget-pkgs#503812](https://github.com/microsoft/winget-pkgs/pull/503812). Chocolatey submission is in moderation. Conda-forge submission is pending review, [conda-forge/staged-recipes#36099](https://github.com/conda-forge/staged-recipes/pull/36099).
 
 ### Nix / NixOS
 
@@ -135,7 +137,7 @@ sudo dnf install ./iis-honeypot-1.0.1-1.noarch.rpm   # Fedora / RHEL
 sudo apk add --allow-untrusted ./iis-honeypot_1.0.1_noarch.apk  # Alpine
 ```
 
-Alpine aports and Arch AUR packages are in progress. Packaging files are in `packaging/alpine/APKBUILD` and `packaging/arch/PKGBUILD`.
+Alpine aports, MacPorts, and Guix submissions are pending review. Gentoo ebuild is in `packaging/gentoo/` for your own overlay, GURU declined it as out of scope. Void template is in `packaging/void/` for a Void user to adopt, Void declined upstream-maintained submission. Arch AUR registration is currently closed, PKGBUILD is in `packaging/arch/PKGBUILD`. FreeBSD port files are in `packaging/freebsd/`, submission pending account confirmation.
 
 ### From source
 
@@ -259,7 +261,7 @@ journalctl -u iis-honeypot -f
 - `LICENSE` - MIT license
 - `iis-honeypot.1` - man page
 - `nfpm.yaml` - package definition for .deb, .rpm, and .apk builds
-- `packaging/` - systemd unit, install scripts, and distro packaging for Arch, Fedora, Alpine, Debian, and Homebrew
+- `packaging/` - systemd unit, install scripts, and distro packaging for Arch, Fedora, Alpine, Debian, Homebrew, Scoop, winget, conda, Chocolatey, MacPorts, Gentoo, Void, FreeBSD, and Guix
 - `snap/` - Snap Store packaging
 - `Formula/` - Homebrew formula, single-repo tap
 - `pyproject.toml` and `iis_honeypot/` - PyPI packaging
