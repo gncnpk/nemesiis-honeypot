@@ -2,7 +2,7 @@
 
 Updated as new attempts are logged. Last updated Dec 10, 2026. Honeypot port 8081.
 
-Example logs, in the new log format, with full request, headers, and response: [logs.json](logs.json)
+Logs, with full request, headers, and response: [logs.json](logs.json)
 
 ## CVE-2026-142748, NemesIIS
 
