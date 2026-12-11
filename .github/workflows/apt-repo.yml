@@ -52,7 +52,7 @@ jobs:
       - name: Build APT repository with reprepro
         run: |
           mkdir -p apt-repo/conf apt-repo/pool apt-repo/dists
-          KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')
+          KEYID=C4C3CE28CEBFA2041E9692C5FAA5D3C682D56CB5
           cat > apt-repo/conf/distributions <<EOF
           Origin: iis-honeypot
           Label: iis-honeypot
