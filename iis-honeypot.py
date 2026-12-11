@@ -4,6 +4,17 @@ Low-interaction Windows IIS / ASP.NET honeypot - NemesIIS CVE-2026-142748
 No Windows, no .NET, no code execution. Emulates IIS 10.0 + ASP.NET,
 logs every request, flags likely NemesIIS / Exchange / SharePoint probes.
 
+Also flags, detection only, no emulation of the flaw:
+- IIS2Bleed CVE-2026-145705, HTTP.sys out-of-bounds read, requests for
+  the 8.3 short name of web.config, WEB~1.CON, with a Range header.
+  This honeypot is HTTP/1.1 only, no HTTP/2 or HTTP/3, no HTTP.sys,
+  and has no real web.config or machineKey to leak, so it cannot
+  reproduce IIS2Bleed, it can only log an attempt to try it.
+- CVE-2026-105519, IIS path-equivalence access-restriction bypass,
+  a cookieless /(X(A))/ segment followed by /..? without a NemesIIS
+  payload. This honeypot has no Forms auth and no protected endpoint,
+  so it cannot reproduce the bypass, it can only log the pattern.
+
 Listen: 0.0.0.0:8080 and [::]:8080 by default, change with --port
 Log: JSON lines to stdout, and to /var/log/iis-honeypot.log if writable,
      otherwise ./iis-honeypot.log
@@ -99,28 +110,73 @@ def pathlib_exists(c):
     except OSError:
         return False
 
-def _is_exploit_attempt(decoded_path, body=b""):
-    # Stricter than the log flag. A plain .aspx 404, a Censys 404 test,
-    # or a generic secretscan sweep is NOT reported. Only a payload
-    # that actually tries the NemesIIS runtime-compilation trick.
-    s = (decoded_path + " " + body.decode("utf-8", "ignore")).lower()
-    if "nemesiis-" in s:
+def _is_iis2bleed(decoded_path, headers=None):
+    # Detection only. IIS2Bleed needs HTTP/2 or HTTP/3 to http.sys,
+    # an 8.3 short name for web.config, and a Range header.
+    # This honeypot is HTTP/1.1 only, so a real IIS2Bleed cannot
+    # happen here. Flag the request pattern, do not leak anything.
+    s = decoded_path.lower()
+    has_range = bool(headers and headers.get("Range"))
+    if "web~1" in s:
         return True
-    if "httpcontext.current.response" in s:
-        return True
-    if "asp.netwebadminfiles" in s and "default.aspx" in s:
+    if has_range and ("web.config" in s or s.endswith(".config")):
         return True
     return False
 
-def _report_one(service, ip, decoded_path):
+def _is_cve_2026_105519(decoded_path):
+    # Detection only. 105519 is a path-equivalence bypass, a
+    # cookieless /(X(A))/ segment followed later by /..?
+    # NemesIIS already uses that same trick, with a WinSxS path
+    # and a nemesiis- marker, so exclude those, otherwise every
+    # NemesIIS request would also count as 105519.
+    s = decoded_path.lower()
+    if "/(x(a))/" not in s:
+        return False
+    if "nemesiis-" in s or "winsxs" in s or "httpcontext" in s:
+        return False
+    if "/..?" in s or "/..;" in s or "/.." in s:
+        return True
+    return False
+
+def _exploit_type(decoded_path, headers=None, body=b""):
+    # Stricter than the log flag. A plain .aspx 404, a Censys 404 test,
+    # or a generic secretscan sweep is NOT reported. Return the
+    # exploit type, or None if this is not a reportable attempt.
+    # NemesIIS first, it also uses the /(X(A))/ trick, so check it
+    # before 105519, otherwise it would be misclassified.
+    s = (decoded_path + " " + body.decode("utf-8", "ignore")).lower()
+    if "nemesiis-" in s:
+        return "nemesiis"
+    if "httpcontext.current.response" in s:
+        return "nemesiis"
+    if "asp.netwebadminfiles" in s and "default.aspx" in s:
+        return "nemesiis"
+    if _is_iis2bleed(decoded_path, headers):
+        return "iis2bleed"
+    if _is_cve_2026_105519(decoded_path):
+        return "cve-2026-105519"
+    return None
+
+def _is_exploit_attempt(decoded_path, body=b""):
+    return _exploit_type(decoded_path, None, body) is not None
+
+def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
     # Same simple text for both services: CVE + marker only, no full
     # request path. The full path is in the local log, the services
     # just need the attack name and a unique marker to identify it.
-    marker = re.search(r"nemesiis-([0-9a-fA-F]{8,})", decoded_path)
-    comment = ("NemesIIS CVE-2026-142748 exploit attempt "
-               "against IIS honeypot")
-    if marker:
-        comment += f", marker nemesiis-{marker.group(1).lower()}"
+    # The text changes by exploit type.
+    if exploit_type == "iis2bleed":
+        comment = ("IIS2Bleed CVE-2026-145705 exploit attempt "
+                   "against IIS honeypot")
+    elif exploit_type == "cve-2026-105519":
+        comment = ("IIS CVE-2026-105519 exploit attempt "
+                   "against IIS honeypot")
+    else:
+        marker = re.search(r"nemesiis-([0-9a-fA-F]{8,})", decoded_path)
+        comment = ("NemesIIS CVE-2026-142748 exploit attempt "
+                   "against IIS honeypot")
+        if marker:
+            comment += f", marker nemesiis-{marker.group(1).lower()}"
     try:
         if service == "abuseipdb":
             data = urllib.parse.urlencode({
@@ -148,34 +204,39 @@ def _report_one(service, ip, decoded_path):
         with urllib.request.urlopen(req, timeout=10) as r:
             status = r.status
         log_event({"report": service, "src": ip, "status": "ok",
-                   "http_status": status})
+                   "http_status": status, "exploit_type": exploit_type})
     except Exception as e:
         log_event({"report": service, "src": ip, "status": "failed",
-                   "error": str(e)[:200]})
+                   "error": str(e)[:200], "exploit_type": exploit_type})
 
-def _maybe_report(ip, decoded_path, body=b""):
+def _maybe_report(ip, decoded_path, headers=None, body=b""):
     if not REPORTING_ENABLED:
         return
-    if not _is_exploit_attempt(decoded_path, body):
+    exploit_type = _exploit_type(decoded_path, headers, body)
+    if not exploit_type:
         return
     if ip.startswith(("10.", "192.168.", "172.16.", "127.", "::1")):
         return
+    # Dedup per IP per exploit type, once per 24h. An IP that does
+    # NemesIIS and then IIS2Bleed gets reported for both, not just
+    # the first one.
     now = time.time()
+    key = (ip, exploit_type)
     with _reported_lock:
-        last = _reported.get(ip, 0)
+        last = _reported.get(key, 0)
         if now - last < REPORT_DEDUP_SECONDS:
             return
-        _reported[ip] = now
+        _reported[key] = now
     # Background thread, never blocks the HTTP response.
     for service, key in (("abuseipdb", ABUSEIPDB_API_KEY),
                          ("spamhaus", SPAMHAUS_API_KEY)):
         if key:
             threading.Thread(target=_report_one,
-                             args=(service, ip, decoded_path),
+                             args=(service, ip, decoded_path, exploit_type),
                              daemon=True).start()
 
 SUSPICIOUS_PATHS = [
-    ".aspx", ".ashx", ".asmx", ".axd", ".config",
+    ".aspx", ".ashx", ".asmx", ".axd", ".config", "web~1",
     "/owa", "/ecp", "/exchange", "/ews",
     "/_layouts", "/sharepoint", "/sites/",
     "/aspnet_client", "/app_code", "/bin/",
@@ -278,6 +339,7 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length > 0 else b""
         hits = self._flag(self.path, body)
+        decoded = urllib.parse.unquote(self.path)
         log_event({
             "src": self.client_address[0],
             "method": method,
@@ -287,9 +349,11 @@ class Handler(BaseHTTPRequestHandler):
             "body_preview": body[:500].decode("utf-8", "ignore"),
             "suspicious": hits,
             "nemesiis_likely": bool(hits),
+            "iis2bleed_likely": _is_iis2bleed(decoded, self.headers),
+            "cve_2026_105519_likely": _is_cve_2026_105519(decoded),
         })
         _maybe_report(self.client_address[0],
-                      urllib.parse.unquote(self.path), body)
+                      urllib.parse.unquote(self.path), self.headers, body)
         # Always behave like a default IIS site, never execute anything.
         # Default document is C:\\inetpub\\wwwroot\\iisstart.htm, 703 bytes on a
         # fresh IIS 10 install, with iisstart.png and iisstart.css alongside it.

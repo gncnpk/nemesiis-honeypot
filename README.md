@@ -13,6 +13,8 @@ This honeypot does not run Windows, .NET, or IIS. It emulates IIS 10.0 on a Debi
 - Logs every request as JSON to stdout and `/var/log/iis-honeypot.log`
 - Flags likely NemesIIS / Exchange / SharePoint probes: `.aspx`, `.ashx`, `.asmx`, `/owa`, `/ecp`, `/exchange`, `/ews`, `/_layouts`, `/sharepoint`, `/aspnet_client`, `/app_code`, runtime compilation, `__VIEWSTATE`, autodiscover, PowerShell, and more
 - Echoes a NemesIIS scanner marker back, without running anything: if a request contains `nemesiis-<hex>` in the URL, the honeypot returns `X-Marker: nemesiis-<hex>` with a 200 and a normal ASPX page. That is what a vulnerable IIS server would do when the injected code sets the header, so scanners that check for the marker see a hit. The injected code is never executed.
+- Flags IIS2Bleed CVE-2026-145705 attempts in the log as `iis2bleed_likely`, requests for `WEB~1.CON` or a `.config` file with a Range header. Detection only, this honeypot is HTTP/1.1 only, no HTTP/2, no HTTP.sys, and has no real web.config or machineKey to leak.
+- Flags CVE-2026-105519 attempts in the log as `cve_2026_105519_likely`, a cookieless `/(X(A))/` segment followed by `/..?` or `/..;` without a NemesIIS payload. Detection only, this honeypot has no Forms auth and no protected endpoint to bypass. NemesIIS requests are excluded from this flag, they already use the same trick.
 - Listens on port 8081 by default, so it does not fight a real web server on 80/443
 
 ## Config
@@ -52,8 +54,8 @@ Off by default. Turn it on in the config file, or with `HONEYPOT_REPORTING=1` / 
 - Spamhaus Threat Intel Community: `POST https://submit.spamhaus.org/portal/api/v1/submissions/add/ip`, threat type `attack`. Create an account at https://submit.spamhaus.org, then Account, API Key Creation.
 
 What gets reported, and what does not:
-- Reported: only a real NemesIIS exploit attempt, a request with a `nemesiis-` marker, `HttpContext.Current.Response` injection, or a WinSxS `ASP.NETWebAdminFiles/default.aspx` path. Once per IP per 24 hours, so a 22-request burst in 2 seconds is one report, not 22.
-- Report text, same for both services: `NemesIIS CVE-2026-142748 exploit attempt against IIS honeypot, marker nemesiis-<hex>`. The marker part is omitted if the attempt has no `nemesiis-` marker. The full request path is not sent, it stays in the local log.
+- Reported: only a real exploit attempt. NemesIIS, a request with a `nemesiis-` marker, `HttpContext.Current.Response` injection, or a WinSxS `ASP.NETWebAdminFiles/default.aspx` path. IIS2Bleed, a request for `WEB~1.CON` or a `.config` file with a Range header. CVE-2026-105519, a cookieless `/(X(A))/` segment followed by `/..?` without a NemesIIS payload. Once per IP per exploit type per 24 hours, so a 22-request burst in 2 seconds is one report, not 22.
+- Report text, same for both services, changes by exploit type: NemesIIS is `NemesIIS CVE-2026-142748 exploit attempt against IIS honeypot, marker nemesiis-<hex>`, marker omitted if none. IIS2Bleed is `IIS2Bleed CVE-2026-145705 exploit attempt against IIS honeypot`. CVE-2026-105519 is `IIS CVE-2026-105519 exploit attempt against IIS honeypot`. The full request path is not sent, it stays in the local log. Dedup is once per IP per exploit type per 24 hours, so an IP doing NemesIIS and then IIS2Bleed gets reported for both.
 - Not reported: plain `.aspx` 404s, Censys 404 tests, generic secretscan sweeps, or private / localhost addresses.
 - Reports run in a background thread, they never block the HTTP response. Success and failure are logged as JSON, look for `"report": "abuseipdb"` or `"report": "spamhaus"` in the log.
 - A submission is not a guaranteed blocklist entry. Both services review it against their own criteria.
