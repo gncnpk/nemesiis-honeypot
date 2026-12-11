@@ -90,6 +90,40 @@ brew install iis-honeypot
 brew services start iis-honeypot
 ```
 
+### Windows, Scoop
+
+```powershell
+scoop bucket add iis-honeypot https://github.com/gncnpk/nemesiis-honeypot
+scoop install iis-honeypot
+iis-honeypot --port 8081
+```
+
+Requires Python, Scoop installs it as a dependency. Set `log_path` in your config to a writable Windows path.
+
+Winget manifests are in `packaging/winget/`, submission to microsoft/winget-pkgs is in progress.
+
+### Nix / NixOS
+
+```bash
+nix run github:gncnpk/nemesiis-honeypot -- --port 8081
+nix profile install github:gncnpk/nemesiis-honeypot
+```
+
+NixOS module:
+
+```nix
+{
+  inputs.iis-honeypot.url = "github:gncnpk/nemesiis-honeypot";
+  # in your NixOS configuration:
+  imports = [ inputs.iis-honeypot.nixosModules.default ];
+  services.iis-honeypot = {
+    enable = true;
+    port = 8081;
+    openFirewall = false;
+  };
+}
+```
+
 ### Manual packages
 
 Download the package for your distro and `SHA256SUMS` from the [latest release](https://github.com/gncnpk/nemesiis-honeypot/releases/latest), verify, then install:
