@@ -44,6 +44,7 @@ class IisHoneypot < Formula
   end
 
   test do
-    system "python3", "-m", "py_compile", bin/"iis-honeypot.py"
+    system "python3", "-c",
+           "import pathlib; compile(pathlib.Path('#{bin}/iis-honeypot.py').read_text(), 'iis-honeypot.py', 'exec')"
   end
 end
