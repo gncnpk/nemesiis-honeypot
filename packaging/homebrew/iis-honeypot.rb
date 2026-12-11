@@ -19,6 +19,9 @@ class IisHoneypot < Formula
     (etc/"iis-honeypot").mkpath
     unless (etc/"iis-honeypot/iis-honeypot.conf").exist?
       (etc/"iis-honeypot").install "iis-honeypot.conf.example" => "iis-honeypot.conf"
+      inreplace etc/"iis-honeypot/iis-honeypot.conf",
+                %r{^log_path = .*},
+                "log_path = #{var}/log/iis-honeypot.log"
     end
   end
 
