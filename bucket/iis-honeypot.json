@@ -5,7 +5,7 @@
     "license": "MIT",
     "depends": "python",
     "url": "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.1.zip",
-    "hash": "5dc0aa96bf1113b8e129aa192140b8a073399035e72ff6654fc26a9209cb5e3a",
+    "hash": "21a98b24009fee7d5467cccffd7c95c90473d4b175314d2e06d78e4615c28e32",
     "extract_dir": "nemesiis-honeypot-1.0.1",
     "bin": [
         [

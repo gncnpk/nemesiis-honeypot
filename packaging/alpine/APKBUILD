@@ -31,7 +31,7 @@ package() {
 }
 
 sha512sums="
-SKIP  iis-honeypot-1.0.1.tar.gz
-SKIP  iis-honeypot.initd
-SKIP  iis-honeypot.confd
+f4ef36cb0fb2dc4ee3368a124aa17764639275527ebcdafe0bed5683098d0b68fc1da45e8f5a99fdf411e0872bb95930fbe4c9043428eb0bf2020a917e5c0ae5  iis-honeypot-1.0.1.tar.gz
+cc270b68ad96ccca722aa2134896d24290e91d675f408c9085ea10a1b712a53383cf893047daa324b3caa26dc12f3b7f9849864522b1874f0a05555a06a3cde8  iis-honeypot.initd
+32670082cfdf4ab27f0e6f72d0f3095272d788827c60c8ed534c151fe1b2cd307df1d05d4b81d90977d6bf1f56f071ec06bd0978efebfbb3fb43e550e0ace301  iis-honeypot.confd
 "

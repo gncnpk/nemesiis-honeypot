@@ -12,6 +12,6 @@ Dependencies:
 Installers:
   - Architecture: neutral
     InstallerUrl: https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.1.zip
-    InstallerSha256: 5DC0AA96BF1113B8E129AA192140B8A073399035E72FF6654FC26A9209CB5E3A
+    InstallerSha256: 21A98B24009FEE7D5467CCCFFD7C95C90473D4B175314D2E06D78E4615C28E32
 ManifestType: installer
 ManifestVersion: 1.6.0

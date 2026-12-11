@@ -5,10 +5,9 @@ PortGroup           github 1.0
 PortGroup           python 1.0
 
 github.setup        gncnpk nemesiis-honeypot 1.0.1 v
-# checksums: update after v1.0.1 tag
-# checksums           rmd160  0000000000000000000000000000000000000000 \
-#                     sha256  0000000000000000000000000000000000000000000000000000000000000000 \
-#                     size    0
+checksums           rmd160  1669cd1807d9b0c57ee87c5d46c56ae151428577 \
+                    sha256  5d392b364da5c03c0714c8e159fae89fcd27471227e57484223cf9ef4a3cd458 \
+                    size    170596
 
 name                iis-honeypot
 categories          security net

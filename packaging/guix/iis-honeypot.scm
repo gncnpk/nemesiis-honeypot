@@ -15,9 +15,8 @@
        (uri (string-append
              "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v"
              version ".tar.gz"))
-       ;; sha256: update after v1.0.1 tag, guix download / guix hash
        (sha256
-        (base32 "0000000000000000000000000000000000000000000000000000"))))
+        (base32 "0n6l7i5fzy9w4a279r97293jgkczx3x5kqf82h3krh559lv2nfax"))))
     (build-system python-build-system)
     (arguments
      '(#:phases

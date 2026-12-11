@@ -9,7 +9,7 @@ license=('MIT')
 depends=('python')
 backup=('etc/iis-honeypot.conf')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('5d392b364da5c03c0714c8e159fae89fcd27471227e57484223cf9ef4a3cd458')
 
 package() {
   cd "$srcdir/nemesiis-honeypot-$pkgver"

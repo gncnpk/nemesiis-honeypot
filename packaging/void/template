@@ -12,8 +12,7 @@ maintainer="Gavin Phratsachack <me@gnpk.zip>"
 license="MIT"
 homepage="https://github.com/gncnpk/nemesiis-honeypot"
 distfiles="https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v${version}.tar.gz"
-# checksum: update after v1.0.1 tag, xbps-src fetch / sha256sum
-checksum=0000000000000000000000000000000000000000000000000000000000000000
+checksum=5d392b364da5c03c0714c8e159fae89fcd27471227e57484223cf9ef4a3cd458
 conf_files="/etc/iis-honeypot.conf"
 system_accounts="_iishoneypot"
 

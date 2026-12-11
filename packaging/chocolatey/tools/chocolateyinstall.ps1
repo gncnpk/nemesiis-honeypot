@@ -1,8 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $toolsDir = "$(Split-Path -parent $MyInvocation.MyCommand.Definition)"
 $url = 'https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.1.zip'
-# checksum: update after v1.0.1 tag, sha256 of the zip above
-$checksum = ''
+$checksum = '21a98b24009fee7d5467cccffd7c95c90473d4b175314d2e06d78e4615c28e32'
 $packageArgs = @{
   packageName   = $env:ChocolateyPackageName
   unzipLocation = $toolsDir
