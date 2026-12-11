@@ -29,7 +29,7 @@ Updated as new attempts are logged. Last updated Dec 10, 2026. Honeypot port 808
 ## CVE-2026-105519
 
 ### Counts
-- 0 separate hits in this log. All `/(X(A))/` hits are NemesIIS, above.
+- 0 hits in this log
 
 ### Indicators
 - No indicators observed yet
