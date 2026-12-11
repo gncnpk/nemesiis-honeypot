@@ -54,7 +54,7 @@ Updates will come through `apt upgrade` like other packages. The APT repository 
 
 ### Ubuntu, PPA
 
-Ubuntu 24.04 noble:
+Ubuntu 22.04 jammy, 24.04 noble, and 26.04 resolute:
 
 ```bash
 sudo add-apt-repository ppa:gnpk/iis-honeypot
