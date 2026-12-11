@@ -11,7 +11,7 @@ class IisHoneypot < Formula
   def install
     bin.install "iis-honeypot.py"
     (share/"iis-honeypot").install "iisstart.png"
-    (share/"iis-honeypot").install "iis-honeypot.conf.example"
+    cp "iis-honeypot.conf.example", share/"iis-honeypot/iis-honeypot.conf.example"
     man1.install "iis-honeypot.1" if File.exist?("iis-honeypot.1")
     doc.install "README.md", "SECURITY.md"
     # Config and logs go in var, writable, not etc which Homebrew manages.
