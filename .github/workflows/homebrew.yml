@@ -21,6 +21,8 @@ jobs:
       - name: Tap local repository
         run: |
           brew tap gncnpk/iis-honeypot "$GITHUB_WORKSPACE"
+          brew trust gncnpk/iis-honeypot
+
 
       - name: Audit formula
         run: |
