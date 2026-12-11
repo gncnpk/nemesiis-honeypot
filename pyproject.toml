@@ -41,6 +41,6 @@ packages = ["iis_honeypot"]
 "iis-honeypot.conf.example" = "iis_honeypot/iis-honeypot.conf.example"
 
 [tool.hatch.build.targets.sdist.force-include]
-"iis-honeypot.py" = "iis_honeypot/iis-honeypot.py"
-"iisstart.png" = "iis_honeypot/iisstart.png"
-"iis-honeypot.conf.example" = "iis_honeypot/iis-honeypot.conf.example"
+"iis-honeypot.py" = "iis-honeypot.py"
+"iisstart.png" = "iisstart.png"
+"iis-honeypot.conf.example" = "iis-honeypot.conf.example"
