@@ -46,7 +46,7 @@ jobs:
         run: |
           export DEBFULLNAME='Gavin Phratsachack'
           export DEBEMAIL='me@gnpk.zip'
-          dch --newversion "${VERSION}-1~ppa${PPA_REVISION}" --distribution "$SERIES" --force-distribution 'PPA release.'
+          dch -b --newversion "${VERSION}-1~ppa${PPA_REVISION}" --distribution "$SERIES" --force-distribution 'PPA release.'
           debuild -S -sa -k"$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
           ls -lh ../iis-honeypot_*_source.changes
       - name: Upload to Launchpad PPA
