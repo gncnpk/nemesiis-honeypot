@@ -21,7 +21,7 @@ Updated as new attempts are logged. Last updated Dec 10, 2026. Honeypot port 808
 ## CVE-2026-145705, IIS2Bleed
 
 ### Counts
-- 0 real hits in this log
+- 0 hits in this log
 
 ### Indicators
 - No indicators observed yet
