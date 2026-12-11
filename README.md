@@ -1,4 +1,4 @@
-# IIS Honeypot
+![NemesIIS banner](nemesiis-banner.png)
 
 Low-interaction Windows IIS / ASP.NET honeypot, built to log NemesIIS probes.
 
