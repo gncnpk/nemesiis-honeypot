@@ -1,6 +1,6 @@
 # Maintainer: Gavin Phratsachack <me@gnpk.zip>
 pkgname=iis-honeypot
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Low-interaction IIS honeypot for defensive research and detection"
 arch=('any')

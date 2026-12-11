@@ -130,9 +130,9 @@ Download the package for your distro and `SHA256SUMS` from the [latest release](
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt install ./iis-honeypot_1.0.0_all.deb        # Debian / Ubuntu
-sudo dnf install ./iis-honeypot-1.0.0-1.noarch.rpm   # Fedora / RHEL
-sudo apk add --allow-untrusted ./iis-honeypot_1.0.0_noarch.apk  # Alpine
+sudo apt install ./iis-honeypot_1.0.1_all.deb        # Debian / Ubuntu
+sudo dnf install ./iis-honeypot-1.0.1-1.noarch.rpm   # Fedora / RHEL
+sudo apk add --allow-untrusted ./iis-honeypot_1.0.1_noarch.apk  # Alpine
 ```
 
 Alpine aports and Arch AUR packages are in progress. Packaging files are in `packaging/alpine/APKBUILD` and `packaging/arch/PKGBUILD`.

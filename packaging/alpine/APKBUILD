@@ -1,6 +1,6 @@
 # Maintainer: Gavin Phratsachack <me@gnpk.zip>
 pkgname=iis-honeypot
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=0
 pkgdesc="Low-interaction IIS honeypot for defensive research and detection"
 url="https://github.com/gncnpk/nemesiis-honeypot"
@@ -31,7 +31,7 @@ package() {
 }
 
 sha512sums="
-SKIP  iis-honeypot-1.0.0.tar.gz
+SKIP  iis-honeypot-1.0.1.tar.gz
 SKIP  iis-honeypot.initd
 SKIP  iis-honeypot.confd
 "

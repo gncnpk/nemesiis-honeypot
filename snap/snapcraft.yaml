@@ -1,6 +1,6 @@
 name: iis-honeypot
 base: core24
-version: '1.0.0'
+version: '1.0.1'
 summary: Low-interaction IIS honeypot for defensive research and detection
 description: |
   Low-interaction honeypot that emulates a default Microsoft IIS site on
