@@ -2,9 +2,7 @@ class IisHoneypot < Formula
   desc "Low-interaction IIS honeypot for defensive research and detection"
   homepage "https://github.com/gncnpk/nemesiis-honeypot"
   url "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.0.tar.gz"
-  # TODO: replace with real sha256 of v1.0.0 tarball before publishing tap.
-  # brew fetch --build-from-source iis-honeypot, or shasum -a 256 tarball.
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "d9e178279318e86751ffe58a1e4bcb9f408c4a1f75db402cd6cc75bef0d2ae70"
   license "MIT"
   head "https://github.com/gncnpk/nemesiis-honeypot.git", branch: "main"
 
