@@ -48,6 +48,9 @@ import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOG_PATH = "/var/log/iis-honeypot.log"
+EXPLOIT_LOG_PATH = "/var/log/iis-honeypot-exploits.log"
+EXPLOIT_LOG_MAX_BYTES = 10 * 1024 * 1024
+EXPLOIT_LOG_BACKUPS = 5
 
 # --- Automated reporting, off by default ---------------------------------
 # AbuseIPDB: POST https://api.abuseipdb.com/api/v2/report, form data,
@@ -311,6 +314,23 @@ IIS_404_BODY = b'<html><head><title>IIS 10.0 Detailed Error - 404.0 - Not Found<
 ASP_500_BODY = b'<html><head><title>Server Error in \'/\' Application.</title></head><body><h1>Server Error in \'/\' Application.</h1><hr /><h2><i>Runtime Error</i></h2><p><b>Description:</b> An application error occurred on the server. The current custom error settings for this application prevent the details of the application error from being viewed remotely (for security reasons).</p><p><b>Version Information:</b> Microsoft .NET Framework Version:4.0.30319; ASP.NET Version:4.8.9237.0</p></body></html>'
 
 OWA_BODY = b'<html><head><title>Outlook Web App</title></head><body><h1>Outlook Web App</h1><form method="post" action="/owa/auth/logon.aspx"><input type="hidden" name="__VIEWSTATE" value="/wEPDwULLTE2MzM3NzA5MzBkGAEFEcmlnaW5hbA8WAh4HVmlzaWJsZWhkZAIJDxYCHgRUZXh0BQxEZWZhdWx0QXNweGRk" /><label>Domain\\user name: <input type="text" name="username" /></label><br /><label>Password: <input type="password" name="password" /></label><br /><input type="submit" value="Sign in" /></form></body></html>'
+# Fake protected endpoint, for CVE-2026-105519 only. No real auth,
+# no real admin content, just a marker page so a bypass attempt
+# returns 200 instead of a 302 to login.
+ADMIN_BODY = b'<html><head><title>Admin</title></head><body><h1>Admin Panel</h1><p>Fake honeypot admin page, no real data.</p></body></html>'
+LOGIN_BODY = b'<html><head><title>Login</title></head><body><h1>Login</h1><form method="post" action="/login.aspx"><label>Username: <input type="text" name="username" /></label><br /><label>Password: <input type="password" name="password" /></label><br /><input type="submit" value="Sign in" /></form></body></html>'
+# Fake web.config, for IIS2Bleed only. Obviously fake, no real
+# machineKey, no real secrets. Do not put a real-looking key here,
+# a scanner that tries to use it would just fail, and a human
+# reading the log must see at a glance that it is fake.
+FAKE_WEB_CONFIG = b"""<?xml version="1.0" encoding="utf-8"?>
+<!-- FAKE honeypot web.config, not a real machineKey, not real secrets -->
+<configuration>
+  <system.web>
+    <machineKey validationKey="FAKE-HONEYPOT-DO-NOT-USE-0000000000000000000000000000000000000000000000000000000000000000" decryptionKey="FAKE-HONEYPOT-DO-NOT-USE-000000000000000000000000000000000000000000000000" validation="SHA1" decryption="AES" />
+  </system.web>
+</configuration>
+"""
 def log_event(event):
     event["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     line = json.dumps(event)
@@ -321,6 +341,38 @@ def log_event(event):
     except OSError:
         try:
             with open("iis-honeypot.log", "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
+
+def _rotate_exploit_log():
+    # Rotating log, 10 MB per file, 5 backups. Only exploit attempts
+    # go here, so it stays small, and Dan can read full requests
+    # without sifting through every Censys / secretscan hit.
+    try:
+        if os.path.isfile(EXPLOIT_LOG_PATH) and os.path.getsize(EXPLOIT_LOG_PATH) >= EXPLOIT_LOG_MAX_BYTES:
+            for i in range(EXPLOIT_LOG_BACKUPS - 1, 0, -1):
+                src = f"{EXPLOIT_LOG_PATH}.{i}"
+                dst = f"{EXPLOIT_LOG_PATH}.{i + 1}"
+                if os.path.isfile(src):
+                    os.replace(src, dst)
+            os.replace(EXPLOIT_LOG_PATH, f"{EXPLOIT_LOG_PATH}.1")
+    except OSError:
+        pass
+
+def log_exploit(event):
+    # Full request, only when an exploit was detected, NemesIIS,
+    # IIS2Bleed, or CVE-2026-105519. Main log keeps every request,
+    # this file keeps only the full exploit requests, rotating.
+    _rotate_exploit_log()
+    event["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    line = json.dumps(event)
+    try:
+        with open(EXPLOIT_LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        try:
+            with open("iis-honeypot-exploits.log", "a", encoding="utf-8") as f:
                 f.write(line + "\n")
         except OSError:
             pass
@@ -337,29 +389,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle(self, method):
         length = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(length) if length > 0 else b""
-        hits = self._flag(self.path, body)
+        req_body = self.rfile.read(length) if length > 0 else b""
+        hits = self._flag(self.path, req_body)
         decoded = urllib.parse.unquote(self.path)
-        log_event({
-            "src": self.client_address[0],
-            "method": method,
-            "path": self.path,
-            "headers": dict(self.headers),
-            "body_len": len(body),
-            "body_preview": body[:500].decode("utf-8", "ignore"),
-            "suspicious": hits,
-            "nemesiis_likely": bool(hits),
-            "iis2bleed_likely": _is_iis2bleed(decoded, self.headers),
-            "cve_2026_105519_likely": _is_cve_2026_105519(decoded),
-        })
-        _maybe_report(self.client_address[0],
-                      urllib.parse.unquote(self.path), self.headers, body)
+        exploit_type = _exploit_type(decoded, self.headers, req_body)
+        iis2bleed = _is_iis2bleed(decoded, self.headers)
+        is_105519 = _is_cve_2026_105519(decoded)
         # Always behave like a default IIS site, never execute anything.
         # Default document is C:\\inetpub\\wwwroot\\iisstart.htm, 703 bytes on a
         # fresh IIS 10 install, with iisstart.png and iisstart.css alongside it.
         path = self.path.split("?", 1)[0].lower()
         status = 200
         extra = []
+        response_marker = None
         # NemesIIS check: the scanner injects VB code that sets
         # X-Marker: nemesiis-<hex> and then ends the response.
         # We never run the code, we just echo the marker back in the
@@ -372,8 +414,27 @@ class Handler(BaseHTTPRequestHandler):
         )
         if marker_match:
             marker = marker_match.group(1).lower()
+            response_marker = f"nemesiis-{marker}"
             body, ctype = ASPX_BODY, "text/html; charset=utf-8"
-            extra = [("X-Marker", f"nemesiis-{marker}")]
+            extra = [("X-Marker", response_marker)]
+        elif iis2bleed and "web~1" in decoded.lower():
+            # IIS2Bleed, detection only. Return 206 with a fake,
+            # obviously fake web.config, no real machineKey.
+            # A real IIS2Bleed needs HTTP/2 to http.sys, this is
+            # HTTP/1.1 only, so this is just a lure to log the try.
+            status, body, ctype = 206, FAKE_WEB_CONFIG, "text/xml"
+            extra = [("Content-Range", f"bytes 0-{len(FAKE_WEB_CONFIG)-1}/{len(FAKE_WEB_CONFIG)}")]
+        elif is_105519 and "admin" in decoded.lower():
+            # CVE-2026-105519, fake protected endpoint. Normally
+            # /admin returns 302 to login, below. A bypass pattern
+            # targeting admin returns 200 with a fake admin page,
+            # so the bypass is visible in the log as a 200.
+            status, body, ctype = 200, ADMIN_BODY, "text/html; charset=utf-8"
+        elif path in ("/admin", "/admin/", "/admin/default.aspx"):
+            status, body, ctype = 302, LOGIN_BODY, "text/html; charset=utf-8"
+            extra = [("Location", "/login.aspx?ReturnUrl=%2fadmin")]
+        elif path in ("/login.aspx",):
+            body, ctype = LOGIN_BODY, "text/html; charset=utf-8"
         elif path in ("/iisstart.css",):
             body, ctype = IIS_CSS, "text/css"
         elif path in ("/iisstart.png",):
@@ -393,6 +454,38 @@ class Handler(BaseHTTPRequestHandler):
                 status, body, ctype = 404, IIS_404_BODY, "text/html"
         else:
             status, body, ctype = 404, IIS_404_BODY, "text/html"
+        # Log after the response is decided, so the log has the
+        # response status and marker too, not just the request.
+        # Full request, raw + decoded, in the main log, and again
+        # in the rotating exploit log if an exploit was detected.
+        raw_request = (
+            f"{method} {self.path} HTTP/1.1\r\n"
+            + "".join(f"{k}: {v}\r\n" for k, v in self.headers.items())
+            + "\r\n"
+            + req_body.decode("utf-8", "ignore")
+        )
+        event = {
+            "src": self.client_address[0],
+            "method": method,
+            "path": self.path,
+            "decoded_path": decoded,
+            "headers": dict(self.headers),
+            "body_len": len(req_body),
+            "body_preview": req_body[:500].decode("utf-8", "ignore"),
+            "raw_request": raw_request,
+            "suspicious": hits,
+            "nemesiis_likely": bool(hits),
+            "iis2bleed_likely": iis2bleed,
+            "cve_2026_105519_likely": is_105519,
+            "exploit_type": exploit_type,
+            "response_status": status,
+            "response_marker": response_marker,
+        }
+        log_event(event)
+        if exploit_type:
+            log_exploit(event)
+        _maybe_report(self.client_address[0],
+                      urllib.parse.unquote(self.path), self.headers, req_body)
         self.send_response(status)
         self.send_header("Server", "Microsoft-IIS/10.0")
         self.send_header("X-Powered-By", "ASP.NET")
