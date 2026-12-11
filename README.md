@@ -10,11 +10,8 @@ This honeypot does not run Windows, .NET, or IIS. It emulates IIS 10.0 on a Debi
 
 Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk rules:
 
-- [SAMPLES.md](SAMPLES.md) - IoCs and counts, updated as new attempts are logged. Last updated Dec 10, 2026.
-  - CVE-2026-142748, NemesIIS: 141 attempts, 138 payloads, 2 IPs
-  - CVE-2026-145705, IIS2Bleed: 0 hits in this log
-  - CVE-2026-105519: 0 hits in this log
-- [logs.json](logs.json) - example logs, in the new log format, with full request, headers, and response. 2 NemesIIS entries, 1 per request, 1 per IP, different .NET versions and markers.
+- [SAMPLES.md](SAMPLES.md) - IoCs and counts, updated as new attempts are logged
+- [logs.json](logs.json) - example logs, with full request, headers, and response
 
 ## What it does
 
