@@ -11,7 +11,7 @@ This honeypot does not run Windows, .NET, or IIS. It emulates IIS 10.0 on a Debi
 Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk rules:
 
 - [SAMPLES.md](SAMPLES.md) - IoCs and counts, updated as new attempts are logged.
-- [logs.json](logs.json) - example logs, in the new log format, with full request, headers, and response.
+- [logs.json](logs.json) - example logs, with full request, headers, and response.
 
 ## What it does
 
