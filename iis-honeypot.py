@@ -113,15 +113,20 @@ def _is_exploit_attempt(decoded_path, body=b""):
     return False
 
 def _report_one(service, ip, decoded_path):
+    # Same simple text for both services: CVE + marker only, no full
+    # request path. The full path is in the local log, the services
+    # just need the attack name and a unique marker to identify it.
+    marker = re.search(r"nemesiis-([0-9a-fA-F]{8,})", decoded_path)
+    comment = ("NemesIIS CVE-2026-142748 exploit attempt "
+               "against IIS honeypot")
+    if marker:
+        comment += f", marker nemesiis-{marker.group(1).lower()}"
     try:
         if service == "abuseipdb":
             data = urllib.parse.urlencode({
                 "ip": ip,
                 "categories": "21,15",
-                "comment": (
-                    "NemesIIS CVE-2026-142748 exploit attempt against "
-                    "IIS honeypot: " + decoded_path[:200]
-                )[:1024],
+                "comment": comment,
             }).encode()
             req = urllib.request.Request(
                 "https://api.abuseipdb.com/api/v2/report", data=data,
@@ -131,10 +136,7 @@ def _report_one(service, ip, decoded_path):
         else:
             data = json.dumps({
                 "threat_type": "attack",
-                "reason": (
-                    "NemesIIS CVE-2026-142748 exploit attempt against "
-                    "IIS honeypot"
-                )[:255],
+                "reason": comment[:255],
                 "source": {"object": ip},
             }).encode()
             req = urllib.request.Request(
