@@ -16,10 +16,7 @@
     <bugTrackerUrl>https://github.com/gncnpk/nemesiis-honeypot/issues</bugTrackerUrl>
     <tags>honeypot iis security detection</tags>
     <summary>Low-interaction IIS honeypot for defensive research and detection</summary>
-    <description>Low-interaction honeypot that emulates a default Microsoft IIS site. It does not run Windows, .NET, or IIS, and it never executes request content. It logs every request as JSON, flags likely exploit attempts, and can optionally report attacker IP addresses to AbuseIPDB and Spamhaus. Reporting is off by default. Requires Python 3. Run: iis-honeypot --port 8081. Set log_path in your config to a writable Windows path.</description>
-    <dependencies>
-      <dependency id="python3" version="3.9.0" />
-    </dependencies>
+    <description>Low-interaction honeypot that emulates a default Microsoft IIS site. It does not run Windows, .NET, or IIS, and it never executes request content. It logs every request as JSON, flags likely exploit attempts, and can optionally report attacker IP addresses to AbuseIPDB and Spamhaus. Reporting is off by default. Run: iis-honeypot --port 8081. Set log_path in your config to a writable Windows path.</description>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />
