@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: gncnpk.iis-honeypot
+PackageVersion: 1.0.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: nemesiis-honeypot-1.0.0\packaging\windows\iis-honeypot.bat
+    PortableCommandAlias: iis-honeypot
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: Python.Python.3.13
+Installers:
+  - Architecture: neutral
+    InstallerUrl: https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.0.zip
+    InstallerSha256: 5DC0AA96BF1113B8E129AA192140B8A073399035E72FF6654FC26A9209CB5E3A
+ManifestType: installer
+ManifestVersion: 1.6.0
