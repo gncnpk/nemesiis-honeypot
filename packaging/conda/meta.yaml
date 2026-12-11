@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/iis_honeypot-{{ version }}.tar.gz
-  # sha256: update after PyPI 1.0.1 publish, from PyPI release files page
+  sha256: e08c1ea69db3a228bfe3fc6d2455f80919cc9d3f3f4e47c71e610ceddbf4c734
 
 build:
   number: 0
