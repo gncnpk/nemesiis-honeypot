@@ -58,7 +58,7 @@ jobs:
           Label: iis-honeypot
           Suite: stable
           Codename: stable
-          Architectures: amd64 arm64 all
+          Architectures: amd64 arm64
           Components: main
           Description: Low-interaction IIS honeypot for defensive research
           SignWith: $KEYID
