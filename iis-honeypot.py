@@ -71,6 +71,44 @@ _reported_lock = threading.Lock()
 
 DEFAULT_CONFIG_PATHS = ["/etc/iis-honeypot.conf", "./iis-honeypot.conf"]
 
+def select_nemesiis_fixture(decoded_target, req_body):
+    text = decoded_target.casefold() + "\n" + req_body.decode(
+        "utf-8", errors="ignore"
+    ).casefold()
+
+    # Only select fixtures for requests resembling the monitored path.
+    if "/(x(a))/" not in text or "winsxs" not in text:
+        return None
+
+    # The header variant can also contain the RCE body marker,
+    # so check the more specific indicator first.
+    if "x-nemesiis" in text:
+        return "nemesiis-header"
+    if "x-nxd" in text:
+        return "nxd"
+    if "nemesiis-rce:" in text:
+        return "rce-body"
+    if "x-marker" in text and "nemesiis-" in text:
+        return "marker"
+    return None
+
+def nemesiis_fixture(variant: str):
+    ctype = "text/html; charset=utf-8"
+    token = "a1b2c3d4"
+    rce_body = b"NEMESIIS-RCE: fixture-host"
+
+    match variant:
+        case "marker":
+            return ASPX_BODY, ctype, [("X-Marker", f"nemesiis-{token}")]
+        case "nxd":
+            return b"Nx-z", ctype, [("X-NxD", token)]
+        case "rce-body":
+            return rce_body, ctype, []
+        case "nemesiis-header":
+            return rce_body, ctype, [("X-NemesIIS", "ac")]
+        case _:
+            raise ValueError(f"Unknown fixture variant: {variant!r}")
+
 def load_config(path=None):
     """Load an INI config file, return (host, port, log_path)."""
     global LOG_PATH, REPORTING_ENABLED, ABUSEIPDB_API_KEY, SPAMHAUS_API_KEY, REPORT_DEDUP_SECONDS
@@ -408,21 +446,11 @@ class Handler(BaseHTTPRequestHandler):
         status = 200
         extra = []
         response_marker = None
-        # NemesIIS check: the scanner injects VB code that sets
-        # X-Marker: nemesiis-<hex> and then ends the response.
-        # We never run the code, we just echo the marker back in the
-        # header, with a normal ASPX body, so a vulnerable-looking
-        # server is what the scanner sees. Marker is taken only from
-        # the URL-decoded request path.
-        marker_match = re.search(
-            r"nemesiis-([0-9a-fA-F]{8,})",
-            urllib.parse.unquote(self.path),
-        )
-        if marker_match:
-            marker = marker_match.group(1).lower()
-            response_marker = f"nemesiis-{marker}"
-            body, ctype = ASPX_BODY, "text/html; charset=utf-8"
-            extra = [("X-Marker", response_marker)]
+        # Optional response fixture, selected by the test harness.
+        variant = select_nemesiis_fixture(decoded, req_body)
+        if variant is not None:
+            body, ctype, extra = nemesiis_fixture(variant)
+            response_marker = dict(extra).get("X-Marker")
         elif iis2bleed and "web~1" in decoded.lower():
             # IIS2Bleed, detection only. Return 206 with a fake,
             # obviously fake web.config, no real machineKey.
