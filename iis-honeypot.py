@@ -149,7 +149,7 @@ def nemesiis_fixture(variant: str, token: str | None):
             return b"NEMESIIS-RCE:" + machine, ctype, []
         case "nemesiis-header":
             return b"NEMESIIS-RCE:" + machine, ctype, [("X-NemesIIS", "ac")]
-	case "df7d7d" if token is not None:
+        case "df7d7d" if token is not None:
 		    return b"R414C98" + token.encode() + b":" + machine, ctype, []
         case "marker-assignment" if token is not None:
             return b"", ctype, [("X-Marker", token)]
