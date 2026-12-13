@@ -71,14 +71,34 @@ _reported_lock = threading.Lock()
 
 DEFAULT_CONFIG_PATHS = ["/etc/iis-honeypot.conf", "./iis-honeypot.conf"]
 
-def select_nemesiis_fixture(decoded_target, req_body):
+def fixture_token(variant, decoded_path):
+    patterns = {
+        "marker": r'["“]x-marker["”]\s*\)\s*=\s*["“]nemesiis-',
+        "nxd": r'["“]x-nxd["”]\s*\)\s*=\s*["“]',
+    }
+    prefix = patterns.get(variant)
+    if prefix is None:
+        return None
+
+    match = re.search(
+        prefix + r'([0-9a-f]{8,64})["”]',
+        decoded_path,
+        flags=re.IGNORECASE | re.ASCII,
+    )
+    return match.group(1) if match else None
+
+def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
+    path = decoded_path_only.casefold()
+    known_path = (
+        "/winsxs/" in path
+        or "/asp.netwebadminfiles/default.aspx/" in path
+    )
+    if "/(x(a))/" not in path or not known_path:
+        return None
+
     text = decoded_target.casefold() + "\n" + req_body.decode(
         "utf-8", errors="ignore"
     ).casefold()
-
-    # Only select fixtures for requests resembling the monitored path.
-    if "/(x(a))/" not in text or "winsxs" not in text:
-        return None
 
     # The header variant can also contain the RCE body marker,
     # so check the more specific indicator first.
@@ -92,9 +112,8 @@ def select_nemesiis_fixture(decoded_target, req_body):
         return "marker"
     return None
 
-def nemesiis_fixture(variant: str):
+def nemesiis_fixture(variant: str, token: str | None):
     ctype = "text/html; charset=utf-8"
-    token = "a1b2c3d4"
     rce_body = b"NEMESIIS-RCE: fixture-host"
 
     match variant:
@@ -446,10 +465,13 @@ class Handler(BaseHTTPRequestHandler):
         status = 200
         extra = []
         response_marker = None
-        # Optional response fixture, selected by the test harness.
-        variant = select_nemesiis_fixture(decoded, req_body)
+        decoded_path_only = urllib.parse.unquote(self.path.partition("?")[0])
+        variant = select_nemesiis_fixture(decoded_path_only, decoded, req_body)
+        token = fixture_token(variant, decoded_path_only)
+        if variant in ("marker", "nxd") and token is None:
+            variant = None
         if variant is not None:
-            body, ctype, extra = nemesiis_fixture(variant)
+            body, ctype, extra = nemesiis_fixture(variant, token)
             response_marker = dict(extra).get("X-Marker")
         elif iis2bleed and "web~1" in decoded.lower():
             # IIS2Bleed, detection only. Return 206 with a fake,
