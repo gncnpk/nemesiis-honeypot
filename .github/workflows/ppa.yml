@@ -6,7 +6,7 @@ on:
       version:
         description: Upstream version
         required: true
-        default: '1.0.1'
+        default: '1.0.2'
       ppa_revision:
         description: PPA revision
         required: true
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: v${{ inputs.version || '1.0.1' }}
+          ref: v${{ inputs.version || '1.0.2' }}
       - name: Install packaging tools
         run: |
           sudo apt-get update
@@ -42,7 +42,7 @@ jobs:
           gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5}'
       - name: Build and sign source package
         env:
-          VERSION: ${{ inputs.version || '1.0.1' }}
+          VERSION: ${{ inputs.version || '1.0.2' }}
           PPA_REVISION: ${{ inputs.ppa_revision || '1' }}
           SERIES: ${{ inputs.series || 'noble' }}
         run: |
