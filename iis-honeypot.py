@@ -32,6 +32,7 @@ Config file, optional, in this order:
   --config <path>, /etc/iis-honeypot.conf, ./iis-honeypot.conf
 Env vars override the config file, command-line flags override both.
 """
+
 import argparse
 import configparser
 import datetime
@@ -76,20 +77,18 @@ _MARKER_ASSIGNMENT = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 
+
 def fixture_request_token(variant, decoded_target, headers):
     if variant == "df7d7d":
         return next(
-            (
-                value
-                for name, value in headers.items()
-                if name.casefold() == "x-df7d7d"
-            ),
+            (value for name, value in headers.items() if name.casefold() == "x-df7d7d"),
             None,
         )
     if variant == "marker-assignment":
         match = _MARKER_ASSIGNMENT.search(decoded_target)
         return match.group(1) if match else None
     return fixture_token(variant, decoded_target)
+
 
 def fixture_token(variant, decoded_path):
     patterns = {
@@ -107,18 +106,18 @@ def fixture_token(variant, decoded_path):
     )
     return match.group(1) if match else None
 
+
 def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
     path = decoded_path_only.casefold()
-    known_path = (
-        "/winsxs/" in path
-        or "/asp.netwebadminfiles/default.aspx/" in path
-    )
+    known_path = "/winsxs/" in path or "/asp.netwebadminfiles/default.aspx/" in path
     if "/(x(a))/" not in path or not known_path:
         return None
 
-    text = decoded_target.casefold() + "\n" + req_body.decode(
-        "utf-8", errors="ignore"
-    ).casefold()
+    text = (
+        decoded_target.casefold()
+        + "\n"
+        + req_body.decode("utf-8", errors="ignore").casefold()
+    )
 
     # The header variant can also contain the RCE body marker,
     # so check the more specific indicator first.
@@ -135,6 +134,7 @@ def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
     if "nemesiis-rce:" in text:
         return "rce-body"
     return None
+
 
 def nemesiis_fixture(variant: str, token: str | None):
     ctype = "text/html; charset=utf-8"
@@ -156,6 +156,7 @@ def nemesiis_fixture(variant: str, token: str | None):
         case _:
             raise ValueError(f"Invalid fixture variant or token: {variant!r}")
 
+
 def load_config(path=None):
     """Load an INI config file, return (host, port, log_path)."""
     global LOG_PATH, REPORTING_ENABLED, ABUSEIPDB_API_KEY, SPAMHAUS_API_KEY, REPORT_DEDUP_SECONDS
@@ -175,12 +176,20 @@ def load_config(path=None):
         port = cfg.getint("server", "port", fallback=port)
         log_path = cfg.get("server", "log_path", fallback=log_path)
     if cfg.has_section("reporting"):
-        REPORTING_ENABLED = cfg.getboolean("reporting", "enabled", fallback=REPORTING_ENABLED)
-        REPORT_DEDUP_SECONDS = cfg.getint("reporting", "dedup_seconds", fallback=REPORT_DEDUP_SECONDS)
+        REPORTING_ENABLED = cfg.getboolean(
+            "reporting", "enabled", fallback=REPORTING_ENABLED
+        )
+        REPORT_DEDUP_SECONDS = cfg.getint(
+            "reporting", "dedup_seconds", fallback=REPORT_DEDUP_SECONDS
+        )
         if not os.environ.get("ABUSEIPDB_API_KEY"):
-            ABUSEIPDB_API_KEY = cfg.get("reporting", "abuseipdb_api_key", fallback="").strip()
+            ABUSEIPDB_API_KEY = cfg.get(
+                "reporting", "abuseipdb_api_key", fallback=""
+            ).strip()
         if not os.environ.get("SPAMHAUS_API_KEY"):
-            SPAMHAUS_API_KEY = cfg.get("reporting", "spamhaus_api_key", fallback="").strip()
+            SPAMHAUS_API_KEY = cfg.get(
+                "reporting", "spamhaus_api_key", fallback=""
+            ).strip()
     LOG_PATH = log_path
     # Env vars override the config file.
     if os.environ.get("HONEYPOT_REPORTING") in ("1", "true", "yes"):
@@ -191,12 +200,15 @@ def load_config(path=None):
         SPAMHAUS_API_KEY = os.environ["SPAMHAUS_API_KEY"]
     return host, port, log_path
 
+
 def pathlib_exists(c):
     try:
         import os as _os
+
         return _os.path.isfile(c)
     except OSError:
         return False
+
 
 def _is_iis2bleed(decoded_path, headers=None):
     # Detection only. IIS2Bleed needs HTTP/2 or HTTP/3 to http.sys,
@@ -210,6 +222,7 @@ def _is_iis2bleed(decoded_path, headers=None):
     if has_range and ("web.config" in s or s.endswith(".config")):
         return True
     return False
+
 
 def _is_cve_2026_105519(decoded_path):
     # Detection only. 105519 is a path-equivalence bypass, a
@@ -225,6 +238,7 @@ def _is_cve_2026_105519(decoded_path):
     if "/..?" in s or "/..;" in s or "/.." in s:
         return True
     return False
+
 
 def _exploit_type(decoded_path, headers=None, body=b""):
     # Stricter than the log flag. A plain .aspx 404, a Censys 404 test,
@@ -245,8 +259,10 @@ def _exploit_type(decoded_path, headers=None, body=b""):
         return "cve-2026-105519"
     return None
 
+
 def _is_exploit_attempt(decoded_path, body=b""):
     return _exploit_type(decoded_path, None, body) is not None
+
 
 def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
     # Same simple text for both services: CVE + marker only, no full
@@ -254,48 +270,68 @@ def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
     # just need the attack name and a unique marker to identify it.
     # The text changes by exploit type.
     if exploit_type == "iis2bleed":
-        comment = ("IIS2Bleed CVE-2026-145705 exploit attempt "
-                   "against IIS honeypot")
+        comment = "IIS2Bleed CVE-2026-145705 exploit attempt " "against IIS honeypot"
     elif exploit_type == "cve-2026-105519":
-        comment = ("IIS CVE-2026-105519 exploit attempt "
-                   "against IIS honeypot")
+        comment = "IIS CVE-2026-105519 exploit attempt " "against IIS honeypot"
     else:
         marker = re.search(r"nemesiis-([0-9a-fA-F]{8,})", decoded_path)
-        comment = ("NemesIIS CVE-2026-142748 exploit attempt "
-                   "against IIS honeypot")
+        comment = "NemesIIS CVE-2026-142748 exploit attempt " "against IIS honeypot"
         if marker:
             comment += f", marker nemesiis-{marker.group(1).lower()}"
     try:
         if service == "abuseipdb":
-            data = urllib.parse.urlencode({
-                "ip": ip,
-                "categories": "21,15",
-                "comment": comment,
-            }).encode()
+            data = urllib.parse.urlencode(
+                {
+                    "ip": ip,
+                    "categories": "21,15",
+                    "comment": comment,
+                }
+            ).encode()
             req = urllib.request.Request(
-                "https://api.abuseipdb.com/api/v2/report", data=data,
-                headers={"Key": ABUSEIPDB_API_KEY,
-                         "Accept": "application/json"},
-                method="POST")
+                "https://api.abuseipdb.com/api/v2/report",
+                data=data,
+                headers={"Key": ABUSEIPDB_API_KEY, "Accept": "application/json"},
+                method="POST",
+            )
         else:
-            data = json.dumps({
-                "threat_type": "attack",
-                "reason": comment[:255],
-                "source": {"object": ip},
-            }).encode()
+            data = json.dumps(
+                {
+                    "threat_type": "attack",
+                    "reason": comment[:255],
+                    "source": {"object": ip},
+                }
+            ).encode()
             req = urllib.request.Request(
                 "https://submit.spamhaus.org/portal/api/v1/submissions/add/ip",
                 data=data,
-                headers={"Authorization": "Bearer " + SPAMHAUS_API_KEY,
-                         "Content-Type": "application/json"},
-                method="POST")
+                headers={
+                    "Authorization": "Bearer " + SPAMHAUS_API_KEY,
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
         with urllib.request.urlopen(req, timeout=10) as r:
             status = r.status
-        log_event({"report": service, "src": ip, "status": "ok",
-                   "http_status": status, "exploit_type": exploit_type})
+        log_event(
+            {
+                "report": service,
+                "src": ip,
+                "status": "ok",
+                "http_status": status,
+                "exploit_type": exploit_type,
+            }
+        )
     except Exception as e:
-        log_event({"report": service, "src": ip, "status": "failed",
-                   "error": str(e)[:200], "exploit_type": exploit_type})
+        log_event(
+            {
+                "report": service,
+                "src": ip,
+                "status": "failed",
+                "error": str(e)[:200],
+                "exploit_type": exploit_type,
+            }
+        )
+
 
 def _maybe_report(ip, decoded_path, headers=None, body=b""):
     if not REPORTING_ENABLED:
@@ -316,20 +352,41 @@ def _maybe_report(ip, decoded_path, headers=None, body=b""):
             return
         _reported[key] = now
     # Background thread, never blocks the HTTP response.
-    for service, key in (("abuseipdb", ABUSEIPDB_API_KEY),
-                         ("spamhaus", SPAMHAUS_API_KEY)):
+    for service, key in (
+        ("abuseipdb", ABUSEIPDB_API_KEY),
+        ("spamhaus", SPAMHAUS_API_KEY),
+    ):
         if key:
-            threading.Thread(target=_report_one,
-                             args=(service, ip, decoded_path, exploit_type),
-                             daemon=True).start()
+            threading.Thread(
+                target=_report_one,
+                args=(service, ip, decoded_path, exploit_type),
+                daemon=True,
+            ).start()
+
 
 SUSPICIOUS_PATHS = [
-    ".aspx", ".ashx", ".asmx", ".axd", ".config", "web~1",
-    "/owa", "/ecp", "/exchange", "/ews",
-    "/_layouts", "/sharepoint", "/sites/",
-    "/aspnet_client", "/app_code", "/bin/",
-    "runtime", "compil", "__viewstate",
-    "autodiscover", "powershell", "/api/",
+    ".aspx",
+    ".ashx",
+    ".asmx",
+    ".axd",
+    ".config",
+    "web~1",
+    "/owa",
+    "/ecp",
+    "/exchange",
+    "/ews",
+    "/_layouts",
+    "/sharepoint",
+    "/sites/",
+    "/aspnet_client",
+    "/app_code",
+    "/bin/",
+    "runtime",
+    "compil",
+    "__viewstate",
+    "autodiscover",
+    "powershell",
+    "/api/",
 ]
 
 IIS_BODY = b"""<html xmlns="http://www.w3.org/1999/xhtml"><head>
@@ -373,6 +430,8 @@ IIS_CSS = b"""body { font-family: Segoe UI, Arial, sans-serif; color: #fff; back
 .tile.small { font-size: 14px; }\r
 #footer { padding: 40px; font-size: 18px; }\r
 """
+
+
 # Real iisstart.png, 960x600, 99,710 bytes, from a public IIS 10 server.
 # Put iisstart.png next to this script, or at /usr/local/bin/iisstart.png,
 # and it will be served. Otherwise fall back to a 1x1 placeholder.
@@ -393,6 +452,8 @@ def _load_png():
         "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
         "0000000a49444154789c6360000000020001e221bc330000000049454e44ae426082"
     )
+
+
 IIS_PNG = _load_png()
 
 VIEWSTATE = "/wEPDwULLTE2MzM3NzA5MzBkGAEFEcmlnaW5hbA8WAh4HVmlzaWJsZWhkZAIJDxYCHgRUZXh0BQxEZWZhdWx0QXNweGRk"
@@ -400,15 +461,15 @@ EVENTVALIDATION = "/wEdAAVl9KzQ4u7v8w9x0y1z2a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0
 
 ASPX_BODY = b'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Default</title></head><body><form method="post" action="./Default.aspx" id="form1"><div class="aspNetHidden"><input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" /><input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" /><input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="/wEPDwULLTE2MzM3NzA5MzBkGAEFEcmlnaW5hbA8WAh4HVmlzaWJsZWhkZAIJDxYCHgRUZXh0BQxEZWZhdWx0QXNweGRk" /></div><div class="aspNetHidden"><input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="/wEdAAVl9KzQ4u7v8w9x0y1z2a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0s1t2u3v4w5x6y7z8a9b0c1d2e3f4g5h6" /></div><h1>Default</h1></form></body></html>'
 
-IIS_404_BODY = b'<html><head><title>IIS 10.0 Detailed Error - 404.0 - Not Found</title></head><body><h1>HTTP Error 404.0 - Not Found</h1><p>The resource you are looking for has been removed, had its name changed, or is temporarily unavailable.</p><hr /><p>Detailed Error Information</p><p>Module: IIS Web Core<br />Notification: MapRequestHandler<br />Handler: StaticFile<br />Error Code: 0x80070002</p></body></html>'
+IIS_404_BODY = b"<html><head><title>IIS 10.0 Detailed Error - 404.0 - Not Found</title></head><body><h1>HTTP Error 404.0 - Not Found</h1><p>The resource you are looking for has been removed, had its name changed, or is temporarily unavailable.</p><hr /><p>Detailed Error Information</p><p>Module: IIS Web Core<br />Notification: MapRequestHandler<br />Handler: StaticFile<br />Error Code: 0x80070002</p></body></html>"
 
-ASP_500_BODY = b'<html><head><title>Server Error in \'/\' Application.</title></head><body><h1>Server Error in \'/\' Application.</h1><hr /><h2><i>Runtime Error</i></h2><p><b>Description:</b> An application error occurred on the server. The current custom error settings for this application prevent the details of the application error from being viewed remotely (for security reasons).</p><p><b>Version Information:</b> Microsoft .NET Framework Version:4.0.30319; ASP.NET Version:4.8.9237.0</p></body></html>'
+ASP_500_BODY = b"<html><head><title>Server Error in '/' Application.</title></head><body><h1>Server Error in '/' Application.</h1><hr /><h2><i>Runtime Error</i></h2><p><b>Description:</b> An application error occurred on the server. The current custom error settings for this application prevent the details of the application error from being viewed remotely (for security reasons).</p><p><b>Version Information:</b> Microsoft .NET Framework Version:4.0.30319; ASP.NET Version:4.8.9237.0</p></body></html>"
 
 OWA_BODY = b'<html><head><title>Outlook Web App</title></head><body><h1>Outlook Web App</h1><form method="post" action="/owa/auth/logon.aspx"><input type="hidden" name="__VIEWSTATE" value="/wEPDwULLTE2MzM3NzA5MzBkGAEFEcmlnaW5hbA8WAh4HVmlzaWJsZWhkZAIJDxYCHgRUZXh0BQxEZWZhdWx0QXNweGRk" /><label>Domain\\user name: <input type="text" name="username" /></label><br /><label>Password: <input type="password" name="password" /></label><br /><input type="submit" value="Sign in" /></form></body></html>'
 # Fake protected endpoint, for CVE-2026-105519 only. No real auth,
 # no real admin content, just a marker page so a bypass attempt
 # returns 200 instead of a 302 to login.
-ADMIN_BODY = b'<html><head><title>Admin</title></head><body><h1>Admin Panel</h1><p>Fake honeypot admin page, no real data.</p></body></html>'
+ADMIN_BODY = b"<html><head><title>Admin</title></head><body><h1>Admin Panel</h1><p>Fake honeypot admin page, no real data.</p></body></html>"
 LOGIN_BODY = b'<html><head><title>Login</title></head><body><h1>Login</h1><form method="post" action="/login.aspx"><label>Username: <input type="text" name="username" /></label><br /><label>Password: <input type="password" name="password" /></label><br /><input type="submit" value="Sign in" /></form></body></html>'
 # Fake web.config, for IIS2Bleed only. Obviously fake, no real
 # machineKey, no real secrets. Do not put a real-looking key here,
@@ -422,6 +483,8 @@ FAKE_WEB_CONFIG = b"""<?xml version="1.0" encoding="utf-8"?>
   </system.web>
 </configuration>
 """
+
+
 def log_event(event):
     event["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     line = json.dumps(event)
@@ -436,12 +499,16 @@ def log_event(event):
         except OSError:
             pass
 
+
 def _rotate_exploit_log():
     # Rotating log, 10 MB per file, 5 backups. Only exploit attempts
     # go here, so it stays small, and Dan can read full requests
     # without sifting through every Censys / secretscan hit.
     try:
-        if os.path.isfile(EXPLOIT_LOG_PATH) and os.path.getsize(EXPLOIT_LOG_PATH) >= EXPLOIT_LOG_MAX_BYTES:
+        if (
+            os.path.isfile(EXPLOIT_LOG_PATH)
+            and os.path.getsize(EXPLOIT_LOG_PATH) >= EXPLOIT_LOG_MAX_BYTES
+        ):
             for i in range(EXPLOIT_LOG_BACKUPS - 1, 0, -1):
                 src = f"{EXPLOIT_LOG_PATH}.{i}"
                 dst = f"{EXPLOIT_LOG_PATH}.{i + 1}"
@@ -450,6 +517,7 @@ def _rotate_exploit_log():
             os.replace(EXPLOIT_LOG_PATH, f"{EXPLOIT_LOG_PATH}.1")
     except OSError:
         pass
+
 
 def log_exploit(event):
     # Full request, only when an exploit was detected, NemesIIS,
@@ -468,6 +536,7 @@ def log_exploit(event):
         except OSError:
             pass
 
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Microsoft-IIS/10.0"
     sys_version = ""
@@ -475,7 +544,9 @@ class Handler(BaseHTTPRequestHandler):
     def _flag(self, path, body=b""):
         p = path.lower()
         b = body.lower() if isinstance(body, bytes) else str(body).lower()
-        hits = [k for k in SUSPICIOUS_PATHS if k in p or k in b.decode("utf-8", "ignore")]
+        hits = [
+            k for k in SUSPICIOUS_PATHS if k in p or k in b.decode("utf-8", "ignore")
+        ]
         return hits
 
     def _handle(self, method):
@@ -496,9 +567,7 @@ class Handler(BaseHTTPRequestHandler):
         decoded_path_only = urllib.parse.unquote(self.path.partition("?")[0])
         variant = select_nemesiis_fixture(decoded_path_only, decoded, req_body)
         token = fixture_request_token(variant, decoded, self.headers)
-        needs_token = variant in (
-            "marker", "nxd", "df7d7d", "marker-assignment"
-        )
+        needs_token = variant in ("marker", "nxd", "df7d7d", "marker-assignment")
         if needs_token and token is None:
             variant = None
         if variant is not None:
@@ -510,7 +579,12 @@ class Handler(BaseHTTPRequestHandler):
             # A real IIS2Bleed needs HTTP/2 to http.sys, this is
             # HTTP/1.1 only, so this is just a lure to log the try.
             status, body, ctype = 206, FAKE_WEB_CONFIG, "text/xml"
-            extra = [("Content-Range", f"bytes 0-{len(FAKE_WEB_CONFIG)-1}/{len(FAKE_WEB_CONFIG)}")]
+            extra = [
+                (
+                    "Content-Range",
+                    f"bytes 0-{len(FAKE_WEB_CONFIG)-1}/{len(FAKE_WEB_CONFIG)}",
+                )
+            ]
         elif is_105519 and "admin" in decoded.lower():
             # CVE-2026-105519, fake protected endpoint. Normally
             # /admin returns 302 to login, below. A bypass pattern
@@ -526,14 +600,37 @@ class Handler(BaseHTTPRequestHandler):
             body, ctype = IIS_CSS, "text/css"
         elif path in ("/iisstart.png",):
             body, ctype = IIS_PNG, "image/png"
-        elif path in ("/", "/iisstart.htm", "/index.htm", "/index.html", "/default.htm"):
+        elif path in (
+            "/",
+            "/iisstart.htm",
+            "/index.htm",
+            "/index.html",
+            "/default.htm",
+        ):
             body, ctype = IIS_BODY, "text/html"
         elif path in ("/default.aspx", "/index.aspx"):
             body, ctype = ASPX_BODY, "text/html; charset=utf-8"
-            extra = [("Cache-Control", "private"), ("Set-Cookie", "ASP.NET_SessionId=abc123def456ghi789jkl012mno345pq; path=/; HttpOnly; SameSite=Lax")]
-        elif path in ("/owa/auth/logon.aspx", "/owa/", "/ecp/", "/_layouts/15/error.aspx"):
+            extra = [
+                ("Cache-Control", "private"),
+                (
+                    "Set-Cookie",
+                    "ASP.NET_SessionId=abc123def456ghi789jkl012mno345pq; path=/; HttpOnly; SameSite=Lax",
+                ),
+            ]
+        elif path in (
+            "/owa/auth/logon.aspx",
+            "/owa/",
+            "/ecp/",
+            "/_layouts/15/error.aspx",
+        ):
             body, ctype = OWA_BODY, "text/html; charset=utf-8"
-            extra = [("Cache-Control", "private"), ("Set-Cookie", "ASP.NET_SessionId=abc123def456ghi789jkl012mno345pq; path=/; HttpOnly; SameSite=Lax")]
+            extra = [
+                ("Cache-Control", "private"),
+                (
+                    "Set-Cookie",
+                    "ASP.NET_SessionId=abc123def456ghi789jkl012mno345pq; path=/; HttpOnly; SameSite=Lax",
+                ),
+            ]
         elif path.endswith((".aspx", ".ashx", ".asmx", ".axd")):
             if "compil" in path or "runtime" in path:
                 status, body, ctype = 500, ASP_500_BODY, "text/html; charset=utf-8"
@@ -571,8 +668,12 @@ class Handler(BaseHTTPRequestHandler):
         log_event(event)
         if exploit_type:
             log_exploit(event)
-        _maybe_report(self.client_address[0],
-                      urllib.parse.unquote(self.path), self.headers, req_body)
+        _maybe_report(
+            self.client_address[0],
+            urllib.parse.unquote(self.path),
+            self.headers,
+            req_body,
+        )
         self.send_response(status)
         self.send_header("Server", "Microsoft-IIS/10.0")
         self.send_header("X-Powered-By", "ASP.NET")
@@ -604,21 +705,30 @@ class Handler(BaseHTTPRequestHandler):
         # Suppress default stderr logging, we log JSON above.
         pass
 
+
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+
 class Server6(Server):
     address_family = socket.AF_INET6
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default=None)
     ap.add_argument("--port", type=int, default=None)
-    ap.add_argument("--config", default=None,
-                    help="Config file, default /etc/iis-honeypot.conf then ./iis-honeypot.conf")
-    ap.add_argument("--enable-reporting", action="store_true",
-                    help="Enable AbuseIPDB/Spamhaus reporting, same as HONEYPOT_REPORTING=1")
+    ap.add_argument(
+        "--config",
+        default=None,
+        help="Config file, default /etc/iis-honeypot.conf then ./iis-honeypot.conf",
+    )
+    ap.add_argument(
+        "--enable-reporting",
+        action="store_true",
+        help="Enable AbuseIPDB/Spamhaus reporting, same as HONEYPOT_REPORTING=1",
+    )
     args = ap.parse_args()
     cfg_host, cfg_port, _cfg_log = load_config(args.config)
     global REPORTING_ENABLED, LOG_PATH
@@ -629,11 +739,14 @@ def main():
     args.host, args.port = host, port
     cls = Server6 if ":" in args.host else Server
     srv = cls((args.host, args.port), Handler)
-    print(f"IIS honeypot listening on {args.host}:{args.port}, log {LOG_PATH}", flush=True)
+    print(
+        f"IIS honeypot listening on {args.host}:{args.port}, log {LOG_PATH}", flush=True
+    )
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         sys.exit(0)
+
 
 if __name__ == "__main__":
     main()
