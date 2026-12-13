@@ -27,6 +27,15 @@ Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk 
 
 ## Install
 
+### Docker
+
+```bash
+docker run -p 8081:8081 gnpk/iis-honeypot
+# or
+docker run -p 8081:8081 ghcr.io/gncnpk/iis-honeypot
+```
+
+
 ### PyPI, any platform with Python 3
 
 ```bash
