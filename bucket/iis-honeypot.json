@@ -1,12 +1,12 @@
 {
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "Low-interaction IIS honeypot for defensive research and detection",
     "homepage": "https://github.com/gncnpk/nemesiis-honeypot",
     "license": "MIT",
     "depends": "python",
-    "url": "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.1.zip",
+    "url": "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.2.zip",
     "hash": "21a98b24009fee7d5467cccffd7c95c90473d4b175314d2e06d78e4615c28e32",
-    "extract_dir": "nemesiis-honeypot-1.0.1",
+    "extract_dir": "nemesiis-honeypot-1.0.2",
     "bin": [
         [
             "iis-honeypot.py",

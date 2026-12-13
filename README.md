@@ -132,9 +132,9 @@ Download the package for your distro and `SHA256SUMS` from the [latest release](
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt install ./iis-honeypot_1.0.1_all.deb        # Debian / Ubuntu
-sudo dnf install ./iis-honeypot-1.0.1-1.noarch.rpm   # Fedora / RHEL
-sudo apk add --allow-untrusted ./iis-honeypot_1.0.1_noarch.apk  # Alpine
+sudo apt install ./iis-honeypot_1.0.2_all.deb        # Debian / Ubuntu
+sudo dnf install ./iis-honeypot-1.0.2-1.noarch.rpm   # Fedora / RHEL
+sudo apk add --allow-untrusted ./iis-honeypot_1.0.2_noarch.apk  # Alpine
 ```
 
 Alpine aports, MacPorts, and Guix submissions are pending review. Gentoo ebuild is in `packaging/gentoo/` for your own overlay, GURU declined it as out of scope. Void template is in `packaging/void/` for a Void user to adopt, Void declined upstream-maintained submission. Arch AUR registration is currently closed, PKGBUILD is in `packaging/arch/PKGBUILD`. FreeBSD port files are in `packaging/freebsd/`, submission pending account confirmation.

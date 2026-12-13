@@ -1,5 +1,5 @@
 PORTNAME=	iis-honeypot
-DISTVERSION=	1.0.1
+DISTVERSION=	1.0.2
 CATEGORIES=	security net
 MASTER_SITES=	GH
 DISTNAME=	nemesiis-honeypot-${DISTVERSION}
