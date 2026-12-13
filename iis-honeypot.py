@@ -71,6 +71,26 @@ _reported_lock = threading.Lock()
 
 DEFAULT_CONFIG_PATHS = ["/etc/iis-honeypot.conf", "./iis-honeypot.conf"]
 
+_MARKER_ASSIGNMENT = re.compile(
+    r'["“]x-marker["”]\s*\)\s*=\s*["“]([a-z0-9._-]{1,128})["”]',
+    re.IGNORECASE | re.ASCII,
+)
+
+def fixture_request_token(variant, decoded_target, headers):
+    if variant == "df7d7d":
+        return next(
+            (
+                value
+                for name, value in headers.items()
+                if name.casefold() == "x-df7d7d"
+            ),
+            None,
+        )
+    if variant == "marker-assignment":
+        match = _MARKER_ASSIGNMENT.search(decoded_target)
+        return match.group(1) if match else None
+    return fixture_token(variant, decoded_target)
+
 def fixture_token(variant, decoded_path):
     patterns = {
         "marker": r'["“]x-marker["”]\s*\)\s*=\s*["“]nemesiis-',
@@ -106,10 +126,14 @@ def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
         return "nemesiis-header"
     if "x-nxd" in text:
         return "nxd"
+    if "x-df7d7d" in text and "r414c98" in text:
+        return "df7d7d"
+    if fixture_token("marker", decoded_target) is not None:
+        return "marker"
+    if _MARKER_ASSIGNMENT.search(decoded_target):
+        return "marker-assignment"
     if "nemesiis-rce:" in text:
         return "rce-body"
-    if "x-marker" in text and "nemesiis-" in text:
-        return "marker"
     return None
 
 def nemesiis_fixture(variant: str, token: str | None):
@@ -125,6 +149,10 @@ def nemesiis_fixture(variant: str, token: str | None):
             return b"NEMESIIS-RCE:" + machine, ctype, []
         case "nemesiis-header":
             return b"NEMESIIS-RCE:" + machine, ctype, [("X-NemesIIS", "ac")]
+		case "df7d7d" if token is not None:
+		    return b"R414C98" + token.encode() + b":" + machine, ctype, []
+        case "marker-assignment" if token is not None:
+            return b"", ctype, [("X-Marker", token)]
         case _:
             raise ValueError(f"Invalid fixture variant or token: {variant!r}")
 
@@ -467,8 +495,11 @@ class Handler(BaseHTTPRequestHandler):
         response_marker = None
         decoded_path_only = urllib.parse.unquote(self.path.partition("?")[0])
         variant = select_nemesiis_fixture(decoded_path_only, decoded, req_body)
-        token = fixture_token(variant, decoded_path_only)
-        if variant in ("marker", "nxd") and token is None:
+        token = fixture_request_token(variant, decoded, self.headers)
+        needs_token = variant in (
+            "marker", "nxd", "df7d7d", "marker-assignment"
+        )
+        if needs_token and token is None:
             variant = None
         if variant is not None:
             body, ctype, extra = nemesiis_fixture(variant, token)
