@@ -114,19 +114,19 @@ def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
 
 def nemesiis_fixture(variant: str, token: str | None):
     ctype = "text/html; charset=utf-8"
-    rce_body = b"NEMESIIS-RCE: fixture-host"
+    machine = b"WEB-FRONT-02"
 
     match variant:
-        case "marker":
-            return ASPX_BODY, ctype, [("X-Marker", f"nemesiis-{token}")]
-        case "nxd":
-            return b"Nx-z", ctype, [("X-NxD", token)]
+        case "marker" if token is not None:
+            return b"", ctype, [("X-Marker", f"nemesiis-{token}")]
+        case "nxd" if token is not None:
+            return b"Nx-zD:" + machine, ctype, [("X-NxD", token)]
         case "rce-body":
-            return rce_body, ctype, []
+            return b"NEMESIIS-RCE:" + machine, ctype, []
         case "nemesiis-header":
-            return rce_body, ctype, [("X-NemesIIS", "ac")]
+            return b"NEMESIIS-RCE:" + machine, ctype, [("X-NemesIIS", "ac")]
         case _:
-            raise ValueError(f"Unknown fixture variant: {variant!r}")
+            raise ValueError(f"Invalid fixture variant or token: {variant!r}")
 
 def load_config(path=None):
     """Load an INI config file, return (host, port, log_path)."""
