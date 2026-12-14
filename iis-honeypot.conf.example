@@ -50,6 +50,8 @@ otx_api_key =
 # creating one. Leave blank to create once and reuse automatically.
 otx_pulse_id =
 
-# Where the created pulse ID is remembered between restarts.
+# Where the created pulse ID and the IPs already in the pulse are
+# remembered between restarts, so OTX appends are deduplicated
+# persistently and an IP is never added to the pulse twice.
 # The directory must be writable by the honeypot user.
 otx_state_file = /var/log/iis-honeypot-otx-state.json

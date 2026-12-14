@@ -317,8 +317,8 @@ def _otx_indicator(ip, comment):
     }
 
 
-def _otx_request(method, url, payload):
-    data = json.dumps(payload).encode()
+def _otx_request(method, url, payload=None):
+    data = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(
         url,
         data=data,
@@ -339,24 +339,46 @@ def _otx_request(method, url, payload):
     return status, parsed
 
 
-def _otx_state_pulse_id():
+def _otx_load_state():
     try:
         with open(OTX_STATE_FILE, encoding="utf-8") as f:
             state = json.load(f)
-        pulse_id = str(state.get("pulse_id", "")).strip()
-        return pulse_id or None
-    except (OSError, ValueError, AttributeError):
-        return None
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
-def _otx_save_state_pulse_id(pulse_id):
+def _otx_save_state(pulse_id, indicators):
     state_dir = os.path.dirname(os.path.abspath(OTX_STATE_FILE))
     os.makedirs(state_dir, exist_ok=True)
     tmp_path = OTX_STATE_FILE + ".tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump({"pulse_id": pulse_id}, f)
+        json.dump(
+            {"pulse_id": pulse_id, "indicators": sorted(indicators)}, f
+        )
         f.write("\n")
     os.replace(tmp_path, OTX_STATE_FILE)
+
+
+def _otx_seed_indicators(pulse_id):
+    # Existing pulses may already hold IPs added by hand or by an
+    # older script version. Read them once so appends stay
+    # idempotent. OTX paginates as {"results": [...], "next": url}.
+    indicators = set()
+    url = (
+        "https://otx.alienvault.com/api/v1/pulses/"
+        + pulse_id
+        + "/indicators?limit=1000&include_inactive=0"
+    )
+    while url:
+        _status, parsed = _otx_request("GET", url)
+        for item in parsed.get("results") or []:
+            if item.get("type") in ("IPv4", "IPv6"):
+                value = str(item.get("indicator", "")).strip()
+                if value:
+                    indicators.add(value)
+        url = parsed.get("next")
+    return indicators
 
 
 def _report_otx(ip, comment):
@@ -366,13 +388,41 @@ def _report_otx(ip, comment):
     # first reports from creating two pulses.
     indicator = _otx_indicator(ip, comment)
     with _otx_lock:
-        pulse_id = OTX_PULSE_ID.strip() or _otx_state_pulse_id()
+        state = _otx_load_state()
+        state_pulse_id = str(state.get("pulse_id", "")).strip()
+        pulse_id = OTX_PULSE_ID.strip() or state_pulse_id
         if pulse_id:
+            # Persisted indicator set makes appends idempotent
+            # across restarts, not just within the 24h dedup window.
+            # State saved for a different pulse does not apply here.
+            if state_pulse_id == pulse_id and isinstance(
+                state.get("indicators"), list
+            ):
+                indicators = {
+                    str(value).strip()
+                    for value in state["indicators"]
+                    if str(value).strip()
+                }
+            else:
+                try:
+                    indicators = _otx_seed_indicators(pulse_id)
+                except Exception:
+                    # Seeding is best effort. Fall back to whatever
+                    # was persisted rather than blocking reporting.
+                    indicators = set()
+                try:
+                    _otx_save_state(pulse_id, indicators)
+                except OSError:
+                    pass
+            if ip in indicators:
+                return None
             status, _parsed = _otx_request(
                 "PATCH",
                 "https://otx.alienvault.com/api/v1/pulses/" + pulse_id,
                 {"indicators": {"add": [indicator]}},
             )
+            indicators.add(ip)
+            _otx_save_state(pulse_id, indicators)
             return status
         status, parsed = _otx_request(
             "POST",
@@ -410,7 +460,7 @@ def _report_otx(ip, comment):
         ).strip()
         if not created_id:
             raise RuntimeError("OTX pulse create returned no pulse id")
-        _otx_save_state_pulse_id(created_id)
+        _otx_save_state(created_id, {ip})
         return status
 
 
@@ -465,6 +515,17 @@ def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
         if service != "otx":
             with urllib.request.urlopen(req, timeout=10) as r:
                 status = r.status
+        if service == "otx" and status is None:
+            # Already in the pulse. No PATCH was sent.
+            log_event(
+                {
+                    "report": service,
+                    "src": ip,
+                    "status": "skipped",
+                    "exploit_type": exploit_type,
+                }
+            )
+            return
         log_event(
             {
                 "report": service,
