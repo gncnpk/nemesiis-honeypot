@@ -387,7 +387,7 @@ def _report_otx(ip, comment):
                 "public": True,
                 "TLP": "green",
                 "tags": ["honeypot", "IIS", "NemesIIS", "CVE-2026-142748"],
-                "attack_ids": ["T1190"],
+                "attack_ids": ["T1190", "T1595.002"],
                 "references": [
                     "https://github.com/gncnpk/nemesiis-honeypot",
                     "https://github.com/gncnpk/nemesiis-honeypot/blob/main/SAMPLES.md",
