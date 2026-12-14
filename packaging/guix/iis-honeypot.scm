@@ -16,7 +16,7 @@
              "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v"
              version ".tar.gz"))
        (sha256
-        (base32 "0n6l7i5fzy9w4a279r97293jgkczx3x5kqf82h3krh559lv2nfax"))))
+        (base32 "1w7dwzndi0d7w8x03hzr251ygw1b67v73iy808skjvbiskrc8zp4"))))
     (build-system python-build-system)
     (arguments
      '(#:phases
