@@ -4,7 +4,7 @@ Updated as new attempts are logged. Last updated Dec 13, 2026. Two sensors on on
 
 Combined Dec 9-13, 2026: roughly 2,948 attempts from 72 sources. Trend accelerating, Dec 13 was the largest day.
 
-Honeypot logs, with full request, headers, and response: [logs.json](logs.json). Representative samples for web server log sources are not in logs.json yet.
+Representative samples from both sensors: [logs.json](logs.json). One entry per source per sensor, 72 entries sorted by attempts descending, `source` field distinguishes `honeypot` from `nginx` web server logs, `attempts` counts that source on that sensor.
 
 ## CVE-2026-142748, NemesIIS
 
