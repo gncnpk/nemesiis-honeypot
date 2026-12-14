@@ -77,6 +77,11 @@ _MARKER_ASSIGNMENT = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 
+_WRITE_LITERAL = re.compile(
+    r'\br\.write\(\s*["“]([a-z0-9._-]{1,128})["”]\s*\)',
+    re.IGNORECASE | re.ASCII,
+)
+
 
 def fixture_request_token(variant, decoded_target, headers):
     if variant == "df7d7d":
@@ -91,6 +96,9 @@ def fixture_request_token(variant, decoded_target, headers):
 
 
 def fixture_token(variant, decoded_path):
+    if variant == "write-literal":
+        match = _WRITE_LITERAL.search(decoded_path)
+        return match.group(1) if match else None
     patterns = {
         "marker": r'["“]x-marker["”]\s*\)\s*=\s*["“]nemesiis-',
         "nxd": r'["“]x-nxd["”]\s*\)\s*=\s*["“]',
@@ -133,6 +141,8 @@ def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
         return "marker-assignment"
     if "nemesiis-rce:" in text:
         return "rce-body"
+    if fixture_token("write-literal", decoded_target) is not None:
+        return "write-literal"
     return None
 
 
@@ -153,6 +163,8 @@ def nemesiis_fixture(variant: str, token: str | None):
             return b"R414C98" + token.encode() + b":" + machine, ctype, []
         case "marker-assignment" if token is not None:
             return b"", ctype, [("X-Marker", token)]
+        case "write-literal" if token is not None:
+            return token.encode("ascii"), ctype, []
         case _:
             raise ValueError(f"Invalid fixture variant or token: {variant!r}")
 
