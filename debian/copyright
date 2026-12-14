@@ -12,14 +12,22 @@ Copyright: 2026 Gavin Phratsachack
 License: MIT
 
 Files: iisstart.png
-Copyright: Microsoft
-License: Microsoft-IIS-default-image
+Copyright: Microsoft Corporation
+License: Microsoft-IIS-default-assets
  The default IIS 10 start page image, served by the honeypot to emulate
  a default IIS site. This file is not covered by the MIT license above.
- Review redistribution rights before uploading to Debian main or a PPA.
- .
- TODO: Confirm license/redistribution status of iisstart.png, or replace
- with a generated placeholder image for Debian/Ubuntu uploads.
+ See the NOTICE file in the source distribution. Review redistribution
+ rights before uploading to Debian main or a PPA, or replace with a
+ generated placeholder image for Debian/Ubuntu uploads.
+
+Files: iis-honeypot.py
+Copyright: 2026 Gavin Phratsachack
+License: MIT
+ The script embeds the default IIS start page markup (iisstart.htm
+ content, IIS_BODY) and short IIS and ASP.NET error page text. That
+ embedded Microsoft material is copyright Microsoft Corporation, is not
+ covered by the MIT license, and is reproduced solely for honeypot
+ fidelity and defensive security research. See the NOTICE file.
 
 License: MIT
  Permission is hereby granted, free of charge, to any person obtaining a copy

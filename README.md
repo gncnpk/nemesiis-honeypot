@@ -275,6 +275,7 @@ journalctl -u iis-honeypot -f
 - `logs.json` - logs, with full request, headers, and response
 - `SECURITY.md` - how to report vulnerabilities in this project
 - `LICENSE` - MIT license
+- `NOTICE` - Microsoft copyright carve-out for the IIS default page assets
 - `iis-honeypot.1` - man page
 - `nfpm.yaml` - package definition for .deb, .rpm, and .apk builds
 - `packaging/` - systemd unit, install scripts, and distro packaging for Arch, Fedora, Alpine, Debian, Homebrew, Scoop, winget, conda, Chocolatey, MacPorts, Gentoo, Void, FreeBSD, and Guix
@@ -286,3 +287,12 @@ journalctl -u iis-honeypot -f
 ## Safety
 
 Low-interaction only. No Windows, no .NET, no code execution. It only logs requests. Do not forward 80/443 to it, keep it on a non-standard port, and do not run it as root if you can avoid it.
+
+## License
+
+MIT. See `LICENSE`.
+
+One exception: `iisstart.png` and the default IIS start page markup
+embedded in the script are copyright Microsoft Corporation, reproduced
+for honeypot fidelity and defensive research. They are not covered by
+the MIT license. See `NOTICE`.

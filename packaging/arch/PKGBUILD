@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc="Low-interaction IIS honeypot for defensive research and detection"
 arch=('any')
 url="https://github.com/gncnpk/nemesiis-honeypot"
-license=('MIT')
+license=('MIT' 'custom:Microsoft-IIS-default-assets')
 depends=('python')
 backup=('etc/iis-honeypot.conf')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v$pkgver.tar.gz")
@@ -21,4 +21,5 @@ package() {
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 SECURITY.md "$pkgdir/usr/share/doc/$pkgname/SECURITY.md"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
 }
