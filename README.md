@@ -183,6 +183,9 @@ enabled = false
 dedup_seconds = 86400
 abuseipdb_api_key =
 spamhaus_api_key =
+otx_api_key =
+otx_pulse_id =
+otx_state_file = /var/log/iis-honeypot-otx-state.json
 ```
 
 Environment variables override the config file, and command-line flags override both. So `HONEYPOT_REPORTING=1` or `--enable-reporting` turns reporting on even if the config says `enabled = false`, and `--port 8081` wins over the config port.
@@ -193,13 +196,14 @@ Off by default. Turn it on in the config file, or with `HONEYPOT_REPORTING=1` / 
 
 - AbuseIPDB: `POST https://api.abuseipdb.com/api/v2/report`, categories 21 (Web App Attack) and 15 (Hacking). Get a key at https://www.abuseipdb.com/account/api
 - Spamhaus Threat Intel Community: `POST https://submit.spamhaus.org/portal/api/v1/submissions/add/ip`, threat type `attack`. Create an account at https://submit.spamhaus.org, then Account, API Key Creation.
+- AlienVault OTX: one singular public pulse, TLP green. The first report creates the pulse with `POST https://otx.alienvault.com/api/v1/pulses/create`, later reports append the source IP to that same pulse with `PATCH https://otx.alienvault.com/api/v1/pulses/<id>`. Set `otx_pulse_id` to append to an existing pulse instead. If it is blank, the created pulse ID is saved in `otx_state_file`, default `/var/log/iis-honeypot-otx-state.json`, so restarts keep using the same pulse. That directory must be writable by the honeypot user. Get a key from your OTX account settings at https://otx.alienvault.com.
 
 What gets reported, and what does not:
 - Reported: only a real exploit attempt. NemesIIS, a request with a `nemesiis-` marker, `HttpContext.Current.Response` injection, or a WinSxS `ASP.NETWebAdminFiles/default.aspx` path. IIS2Bleed, a request for `WEB~1.CON` or a `.config` file with a Range header. CVE-2026-105519, a cookieless `/(X(A))/` segment followed by `/..?` without a NemesIIS payload. Once per IP per exploit type per 24 hours, so a 22-request burst in 2 seconds is one report, not 22.
-- Report text, same for both services, changes by exploit type: NemesIIS is `NemesIIS CVE-2026-142748 exploit attempt against IIS honeypot, marker nemesiis-<hex>`, marker omitted if none. IIS2Bleed is `IIS2Bleed CVE-2026-145705 exploit attempt against IIS honeypot`. CVE-2026-105519 is `IIS CVE-2026-105519 exploit attempt against IIS honeypot`. The full request path is not sent, it stays in the local log. Dedup is once per IP per exploit type per 24 hours, so an IP doing NemesIIS and then IIS2Bleed gets reported for both.
+- Report text, same for all services, changes by exploit type: NemesIIS is `NemesIIS CVE-2026-142748 exploit attempt against IIS honeypot, marker nemesiis-<hex>`, marker omitted if none. IIS2Bleed is `IIS2Bleed CVE-2026-145705 exploit attempt against IIS honeypot`. CVE-2026-105519 is `IIS CVE-2026-105519 exploit attempt against IIS honeypot`. The full request path is not sent, it stays in the local log. Dedup is once per IP per exploit type per 24 hours, so an IP doing NemesIIS and then IIS2Bleed gets reported for both.
 - Not reported: plain `.aspx` 404s, Censys 404 tests, generic secretscan sweeps, or private / localhost addresses.
-- Reports run in a background thread, they never block the HTTP response. Success and failure are logged as JSON, look for `"report": "abuseipdb"` or `"report": "spamhaus"` in the log.
-- A submission is not a guaranteed blocklist entry. Both services review it against their own criteria.
+- Reports run in a background thread, they never block the HTTP response. Success and failure are logged as JSON, look for `"report": "abuseipdb"`, `"report": "spamhaus"`, or `"report": "otx"` in the log.
+- A submission is not a guaranteed blocklist entry. AbuseIPDB and Spamhaus review it against their own criteria.
 
 Never put an API key in the script itself. Put it in `/etc/iis-honeypot.conf`, with `chmod 600` on that file, or in the systemd unit as an `Environment=` line.
 
@@ -249,6 +253,7 @@ Group=nogroup
 # Optional, if you do not want keys in the config file:
 # Environment=ABUSEIPDB_API_KEY=
 # Environment=SPAMHAUS_API_KEY=
+# Environment=OTX_API_KEY=
 
 [Install]
 WantedBy=multi-user.target

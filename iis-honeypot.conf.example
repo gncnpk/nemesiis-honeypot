@@ -18,7 +18,8 @@ log_path = /var/log/iis-honeypot.log
 
 [reporting]
 # Off by default. Set to true only if you want the honeypot to
-# report real NemesIIS exploit attempts to AbuseIPDB and Spamhaus.
+# report real NemesIIS exploit attempts to AbuseIPDB, Spamhaus,
+# and AlienVault OTX.
 # Only an actual exploit payload is reported, once per IP per 24h.
 # Plain .aspx 404s, Censys 404 tests, and generic sweeps are not.
 enabled = false
@@ -38,3 +39,17 @@ abuseipdb_api_key =
 # Leave blank to skip Spamhaus. A submission is not a guaranteed
 # blocklist entry, Spamhaus reviews it against its own criteria.
 spamhaus_api_key =
+
+# AlienVault OTX API key. Get one from your OTX account settings
+# at https://otx.alienvault.com. Leave blank to skip OTX.
+# OTX uses one singular public pulse: the first report creates it,
+# later reports append the source IP to that same pulse.
+otx_api_key =
+
+# Optional. Set this to append to an existing OTX pulse instead of
+# creating one. Leave blank to create once and reuse automatically.
+otx_pulse_id =
+
+# Where the created pulse ID is remembered between restarts.
+# The directory must be writable by the honeypot user.
+otx_state_file = /var/log/iis-honeypot-otx-state.json

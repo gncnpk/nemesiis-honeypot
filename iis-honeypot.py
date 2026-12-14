@@ -24,6 +24,7 @@ Test: curl -i http://127.0.0.1:8080/
 
 Optional automated reporting, off by default:
   HONEYPOT_REPORTING=1 ABUSEIPDB_API_KEY=<key> SPAMHAUS_API_KEY=<key> \
+      OTX_API_KEY=<key> \
       python3 iis-honeypot.py --port 8081
 Only a real NemesIIS exploit attempt is reported, once per IP per 24h.
 See README.md, Automated reporting, and iis-honeypot.conf.example.
@@ -36,6 +37,7 @@ Env vars override the config file, command-line flags override both.
 import argparse
 import configparser
 import datetime
+import ipaddress
 import json
 import os
 import re
@@ -59,13 +61,23 @@ EXPLOIT_LOG_BACKUPS = 5
 # Spamhaus Threat Intel Community: POST
 #   https://submit.spamhaus.org/portal/api/v1/submissions/add/ip
 #   Bearer token, JSON threat_type "attack", reason max 255 chars.
-# Both need an account and an API key. Neither key is in this file.
+# OTX: one singular public pulse, created once and then updated
+#   with PATCH https://otx.alienvault.com/api/v1/pulses/<id>.
+#   X-OTX-API-KEY header. The created pulse ID is kept in a small
+#   state file so restarts keep appending to the same pulse.
+# All need an account and an API key. No key is in this file.
 # Enable with HONEYPOT_REPORTING=1 plus the key(s) you want to use.
 # A submission is not a guaranteed blocklist entry, either service
 # reviews it against its own criteria.
 REPORTING_ENABLED = os.environ.get("HONEYPOT_REPORTING", "0") == "1"
 ABUSEIPDB_API_KEY = os.environ.get("ABUSEIPDB_API_KEY", "")
 SPAMHAUS_API_KEY = os.environ.get("SPAMHAUS_API_KEY", "")
+OTX_API_KEY = os.environ.get("OTX_API_KEY", "")
+OTX_PULSE_ID = os.environ.get("OTX_PULSE_ID", "")
+OTX_STATE_FILE = os.environ.get(
+    "OTX_STATE_FILE", "/var/log/iis-honeypot-otx-state.json"
+)
+_otx_lock = threading.Lock()
 REPORT_DEDUP_SECONDS = 24 * 3600
 _reported = {}
 _reported_lock = threading.Lock()
@@ -171,7 +183,8 @@ def nemesiis_fixture(variant: str, token: str | None):
 
 def load_config(path=None):
     """Load an INI config file, return (host, port, log_path)."""
-    global LOG_PATH, REPORTING_ENABLED, ABUSEIPDB_API_KEY, SPAMHAUS_API_KEY, REPORT_DEDUP_SECONDS
+    global LOG_PATH, REPORTING_ENABLED, ABUSEIPDB_API_KEY, SPAMHAUS_API_KEY
+    global OTX_API_KEY, OTX_PULSE_ID, OTX_STATE_FILE, REPORT_DEDUP_SECONDS
     host, port, log_path = "0.0.0.0", 8080, LOG_PATH
     candidates = [path] if path else DEFAULT_CONFIG_PATHS
     found = next((c for c in candidates if c and pathlib_exists(c)), None)
@@ -202,6 +215,18 @@ def load_config(path=None):
             SPAMHAUS_API_KEY = cfg.get(
                 "reporting", "spamhaus_api_key", fallback=""
             ).strip()
+        if not os.environ.get("OTX_API_KEY"):
+            OTX_API_KEY = cfg.get(
+                "reporting", "otx_api_key", fallback=""
+            ).strip()
+        if not os.environ.get("OTX_PULSE_ID"):
+            OTX_PULSE_ID = cfg.get(
+                "reporting", "otx_pulse_id", fallback=""
+            ).strip()
+        if not os.environ.get("OTX_STATE_FILE"):
+            OTX_STATE_FILE = cfg.get(
+                "reporting", "otx_state_file", fallback=OTX_STATE_FILE
+            ).strip() or OTX_STATE_FILE
     LOG_PATH = log_path
     # Env vars override the config file.
     if os.environ.get("HONEYPOT_REPORTING") in ("1", "true", "yes"):
@@ -210,6 +235,12 @@ def load_config(path=None):
         ABUSEIPDB_API_KEY = os.environ["ABUSEIPDB_API_KEY"]
     if os.environ.get("SPAMHAUS_API_KEY"):
         SPAMHAUS_API_KEY = os.environ["SPAMHAUS_API_KEY"]
+    if os.environ.get("OTX_API_KEY"):
+        OTX_API_KEY = os.environ["OTX_API_KEY"]
+    if os.environ.get("OTX_PULSE_ID"):
+        OTX_PULSE_ID = os.environ["OTX_PULSE_ID"]
+    if os.environ.get("OTX_STATE_FILE"):
+        OTX_STATE_FILE = os.environ["OTX_STATE_FILE"]
     return host, port, log_path
 
 
@@ -276,6 +307,102 @@ def _is_exploit_attempt(decoded_path, body=b""):
     return _exploit_type(decoded_path, None, body) is not None
 
 
+
+def _otx_indicator(ip, comment):
+    return {
+        "indicator": ip,
+        "type": "IPv6" if ":" in ip else "IPv4",
+        "description": comment,
+        "role": "scanning_host",
+    }
+
+
+def _otx_request(method, url, payload):
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "X-OTX-API-KEY": OTX_API_KEY,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method=method,
+    )
+    with urllib.request.urlopen(req, timeout=10) as r:
+        status = r.status
+        body = r.read()
+    try:
+        parsed = json.loads(body.decode("utf-8", "ignore")) if body else {}
+    except ValueError:
+        parsed = {}
+    return status, parsed
+
+
+def _otx_state_pulse_id():
+    try:
+        with open(OTX_STATE_FILE, encoding="utf-8") as f:
+            state = json.load(f)
+        pulse_id = str(state.get("pulse_id", "")).strip()
+        return pulse_id or None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _otx_save_state_pulse_id(pulse_id):
+    state_dir = os.path.dirname(os.path.abspath(OTX_STATE_FILE))
+    os.makedirs(state_dir, exist_ok=True)
+    tmp_path = OTX_STATE_FILE + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump({"pulse_id": pulse_id}, f)
+        f.write("\n")
+    os.replace(tmp_path, OTX_STATE_FILE)
+
+
+def _report_otx(ip, comment):
+    # Singular pulse. A configured pulse ID wins. Otherwise reuse
+    # the pulse ID saved in the state file, and only create the
+    # pulse when neither exists. The lock stops two near-simultaneous
+    # first reports from creating two pulses.
+    indicator = _otx_indicator(ip, comment)
+    with _otx_lock:
+        pulse_id = OTX_PULSE_ID.strip() or _otx_state_pulse_id()
+        if pulse_id:
+            status, _parsed = _otx_request(
+                "PATCH",
+                "https://otx.alienvault.com/api/v1/pulses/" + pulse_id,
+                {"indicators": {"add": [indicator]}},
+            )
+            return status
+        status, parsed = _otx_request(
+            "POST",
+            "https://otx.alienvault.com/api/v1/pulses/create",
+            {
+                "name": "IIS honeypot NemesIIS CVE-2026-142748 sources",
+                "description": (
+                    "Source IPs seen sending real exploit attempts to a "
+                    "low-interaction IIS honeypot. Counts and IoCs are "
+                    "kept in SAMPLES.md in the project repository."
+                ),
+                "public": True,
+                "TLP": "green",
+                "tags": ["honeypot", "IIS", "NemesIIS", "CVE-2026-142748"],
+                "references": [
+                    "https://github.com/gncnpk/nemesiis-honeypot",
+                    "https://github.com/gncnpk/nemesiis-honeypot/blob/main/SAMPLES.md",
+                ],
+                "indicators": [indicator],
+            },
+        )
+        created_id = str(
+            parsed.get("id") or parsed.get("pulse_id") or ""
+        ).strip()
+        if not created_id:
+            raise RuntimeError("OTX pulse create returned no pulse id")
+        _otx_save_state_pulse_id(created_id)
+        return status
+
+
 def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
     # Same simple text for both services: CVE + marker only, no full
     # request path. The full path is in the local log, the services
@@ -291,7 +418,9 @@ def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
         if marker:
             comment += f", marker nemesiis-{marker.group(1).lower()}"
     try:
-        if service == "abuseipdb":
+        if service == "otx":
+            status = _report_otx(ip, comment)
+        elif service == "abuseipdb":
             data = urllib.parse.urlencode(
                 {
                     "ip": ip,
@@ -322,8 +451,9 @@ def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
                 },
                 method="POST",
             )
-        with urllib.request.urlopen(req, timeout=10) as r:
-            status = r.status
+        if service != "otx":
+            with urllib.request.urlopen(req, timeout=10) as r:
+                status = r.status
         log_event(
             {
                 "report": service,
@@ -334,15 +464,17 @@ def _report_one(service, ip, decoded_path, exploit_type="nemesiis"):
             }
         )
     except Exception as e:
-        log_event(
-            {
-                "report": service,
-                "src": ip,
-                "status": "failed",
-                "error": str(e)[:200],
-                "exploit_type": exploit_type,
-            }
-        )
+        event = {
+            "report": service,
+            "src": ip,
+            "status": "error" if service == "otx" else "failed",
+            "error": str(e)[:200],
+            "exploit_type": exploit_type,
+        }
+        http_status = getattr(e, "code", None)
+        if http_status:
+            event["http_status"] = http_status
+        log_event(event)
 
 
 def _maybe_report(ip, decoded_path, headers=None, body=b""):
@@ -351,7 +483,10 @@ def _maybe_report(ip, decoded_path, headers=None, body=b""):
     exploit_type = _exploit_type(decoded_path, headers, body)
     if not exploit_type:
         return
-    if ip.startswith(("10.", "192.168.", "172.16.", "127.", "::1")):
+    try:
+        if not ipaddress.ip_address(ip).is_global:
+            return
+    except ValueError:
         return
     # Dedup per IP per exploit type, once per 24h. An IP that does
     # NemesIIS and then IIS2Bleed gets reported for both, not just
@@ -367,6 +502,7 @@ def _maybe_report(ip, decoded_path, headers=None, body=b""):
     for service, key in (
         ("abuseipdb", ABUSEIPDB_API_KEY),
         ("spamhaus", SPAMHAUS_API_KEY),
+        ("otx", OTX_API_KEY),
     ):
         if key:
             threading.Thread(
@@ -739,7 +875,7 @@ def main():
     ap.add_argument(
         "--enable-reporting",
         action="store_true",
-        help="Enable AbuseIPDB/Spamhaus reporting, same as HONEYPOT_REPORTING=1",
+        help="Enable AbuseIPDB/Spamhaus/OTX reporting, same as HONEYPOT_REPORTING=1",
     )
     args = ap.parse_args()
     cfg_host, cfg_port, _cfg_log = load_config(args.config)
