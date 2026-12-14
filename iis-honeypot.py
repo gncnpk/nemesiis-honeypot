@@ -94,13 +94,33 @@ _WRITE_LITERAL = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 
+_TAG_HEADER = re.compile(r"x-[0-9a-f]{6}", re.IGNORECASE | re.ASCII)
+_TAG_LITERAL = re.compile(
+    r'["“](R[0-9a-f]{6})["”]',
+    re.IGNORECASE | re.ASCII,
+)
+
+
+def observed_tag_pair(headers, decoded_target, req_body):
+    candidates = [
+        (name, value) for name, value in headers.items() if _TAG_HEADER.fullmatch(name)
+    ]
+    if len(candidates) != 1:
+        return None
+
+    text = decoded_target + "\n" + req_body.decode("utf-8", errors="replace")
+    markers = set(_TAG_LITERAL.findall(text))
+    if len(markers) != 1:
+        return None
+
+    name, value = candidates[0]
+    if "\r" in value or "\n" in value:
+        return None
+
+    return name, value, next(iter(markers))
+
 
 def fixture_request_token(variant, decoded_target, headers):
-    if variant == "df7d7d":
-        return next(
-            (value for name, value in headers.items() if name.casefold() == "x-df7d7d"),
-            None,
-        )
     if variant == "marker-assignment":
         match = _MARKER_ASSIGNMENT.search(decoded_target)
         return match.group(1) if match else None
@@ -127,7 +147,9 @@ def fixture_token(variant, decoded_path):
     return match.group(1) if match else None
 
 
-def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
+def select_nemesiis_fixture(
+    decoded_path_only, decoded_target, req_body, *, tag_pair=None
+):
     path = decoded_path_only.casefold()
     known_path = "/winsxs/" in path or "/asp.netwebadminfiles/default.aspx/" in path
     if "/(x(a))/" not in path or not known_path:
@@ -145,8 +167,8 @@ def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
         return "nemesiis-header"
     if "x-nxd" in text:
         return "nxd"
-    if "x-df7d7d" in text and "r414c98" in text:
-        return "df7d7d"
+    if tag_pair is not None:
+        return "rotated-tag"
     if fixture_token("marker", decoded_target) is not None:
         return "marker"
     if _MARKER_ASSIGNMENT.search(decoded_target):
@@ -158,7 +180,7 @@ def select_nemesiis_fixture(decoded_path_only, decoded_target, req_body):
     return None
 
 
-def nemesiis_fixture(variant: str, token: str | None):
+def nemesiis_fixture(variant: str, token: str | None, *, tag_pair=None):
     ctype = "text/html; charset=utf-8"
     machine = b"WEB-FRONT-02"
 
@@ -171,8 +193,10 @@ def nemesiis_fixture(variant: str, token: str | None):
             return b"NEMESIIS-RCE:" + machine, ctype, []
         case "nemesiis-header":
             return b"NEMESIIS-RCE:" + machine, ctype, [("X-NemesIIS", "ac")]
-        case "df7d7d" if token is not None:
-            return b"R414C98" + token.encode() + b":" + machine, ctype, []
+        case "rotated-tag" if tag_pair is not None:
+            name, value, marker = tag_pair
+            body = marker.encode("ascii") + value.encode() + b":" + machine
+            return body, ctype, [(name, value)]
         case "marker-assignment" if token is not None:
             return b"", ctype, [("X-Marker", token)]
         case "write-literal" if token is not None:
@@ -216,17 +240,14 @@ def load_config(path=None):
                 "reporting", "spamhaus_api_key", fallback=""
             ).strip()
         if not os.environ.get("OTX_API_KEY"):
-            OTX_API_KEY = cfg.get(
-                "reporting", "otx_api_key", fallback=""
-            ).strip()
+            OTX_API_KEY = cfg.get("reporting", "otx_api_key", fallback="").strip()
         if not os.environ.get("OTX_PULSE_ID"):
-            OTX_PULSE_ID = cfg.get(
-                "reporting", "otx_pulse_id", fallback=""
-            ).strip()
+            OTX_PULSE_ID = cfg.get("reporting", "otx_pulse_id", fallback="").strip()
         if not os.environ.get("OTX_STATE_FILE"):
-            OTX_STATE_FILE = cfg.get(
-                "reporting", "otx_state_file", fallback=OTX_STATE_FILE
-            ).strip() or OTX_STATE_FILE
+            OTX_STATE_FILE = (
+                cfg.get("reporting", "otx_state_file", fallback=OTX_STATE_FILE).strip()
+                or OTX_STATE_FILE
+            )
     LOG_PATH = log_path
     # Env vars override the config file.
     if os.environ.get("HONEYPOT_REPORTING") in ("1", "true", "yes"):
@@ -307,7 +328,6 @@ def _is_exploit_attempt(decoded_path, body=b""):
     return _exploit_type(decoded_path, None, body) is not None
 
 
-
 def _otx_indicator(ip, comment):
     return {
         "indicator": ip,
@@ -353,9 +373,7 @@ def _otx_save_state(pulse_id, indicators):
     os.makedirs(state_dir, exist_ok=True)
     tmp_path = OTX_STATE_FILE + ".tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(
-            {"pulse_id": pulse_id, "indicators": sorted(indicators)}, f
-        )
+        json.dump({"pulse_id": pulse_id, "indicators": sorted(indicators)}, f)
         f.write("\n")
     os.replace(tmp_path, OTX_STATE_FILE)
 
@@ -395,9 +413,7 @@ def _report_otx(ip, comment):
             # Persisted indicator set makes appends idempotent
             # across restarts, not just within the 24h dedup window.
             # State saved for a different pulse does not apply here.
-            if state_pulse_id == pulse_id and isinstance(
-                state.get("indicators"), list
-            ):
+            if state_pulse_id == pulse_id and isinstance(state.get("indicators"), list):
                 indicators = {
                     str(value).strip()
                     for value in state["indicators"]
@@ -448,16 +464,13 @@ def _report_otx(ip, comment):
                         "indicator": "CVE-2026-142748",
                         "type": "CVE",
                         "description": (
-                            "NemesIIS vulnerability exploited "
-                            "against the honeypot"
+                            "NemesIIS vulnerability exploited " "against the honeypot"
                         ),
                     },
                 ],
             },
         )
-        created_id = str(
-            parsed.get("id") or parsed.get("pulse_id") or ""
-        ).strip()
+        created_id = str(parsed.get("id") or parsed.get("pulse_id") or "").strip()
         if not created_id:
             raise RuntimeError("OTX pulse create returned no pulse id")
         _otx_save_state(created_id, {ip})
@@ -785,13 +798,24 @@ class Handler(BaseHTTPRequestHandler):
         extra = []
         response_marker = None
         decoded_path_only = urllib.parse.unquote(self.path.partition("?")[0])
-        variant = select_nemesiis_fixture(decoded_path_only, decoded, req_body)
-        token = fixture_request_token(variant, decoded, self.headers)
-        needs_token = variant in ("marker", "nxd", "df7d7d", "marker-assignment")
-        if needs_token and token is None:
-            variant = None
+        tag_pair = observed_tag_pair(self.headers, decoded, req_body)
+        variant = select_nemesiis_fixture(
+            decoded_path_only, decoded, req_body, tag_pair=tag_pair
+        )
+
+        token = None
+        if variant is not None and variant != "rotated-tag":
+            token = fixture_request_token(variant, decoded, self.headers)
+            if token is None and variant in (
+                "marker",
+                "nxd",
+                "marker-assignment",
+                "write-literal",
+            ):
+                variant = None
+
         if variant is not None:
-            body, ctype, extra = nemesiis_fixture(variant, token)
+            body, ctype, extra = nemesiis_fixture(variant, token, tag_pair=tag_pair)
             response_marker = dict(extra).get("X-Marker")
         elif iis2bleed and "web~1" in decoded.lower():
             # IIS2Bleed, detection only. Return 206 with a fake,
