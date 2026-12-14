@@ -120,6 +120,8 @@ nix run github:gncnpk/nemesiis-honeypot -- --port 8081
 nix profile install github:gncnpk/nemesiis-honeypot
 ```
 
+Also packaged for the [Nix User Repository](https://github.com/nix-community/NUR) as `nur.repos.gncnpk.iis-honeypot` (registration pending). The NUR expression lives in `packaging/nur/iis-honeypot.nix`, exposed through the root `default.nix`.
+
 NixOS module:
 
 ```nix

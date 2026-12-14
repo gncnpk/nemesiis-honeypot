@@ -15,6 +15,7 @@ updated automatically are listed at the end with the reason.
 """
 
 import argparse
+import base64
 import difflib
 import hashlib
 import json
@@ -240,6 +241,15 @@ def main():
         (r'(\(base32 ")[0-9a-z]{52}("\))', rf"\g<1>{base32}\g<2>", "base32 sha256"),
     ])
 
+    # NUR: version + SRI sha256 of the tarball.
+    sri = "sha256-" + base64.b64encode(
+        bytes.fromhex(tar["sha256"])).decode()
+    up.apply("packaging/nur/iis-honeypot.nix", [
+        (rf'(version = "){any_ver}(";)', rf"\g<1>{version}\g<2>", "version"),
+        (r'(hash = ")sha256-[A-Za-z0-9+/=]{44}(";)',
+         rf"\g<1>{sri}\g<2>", "SRI sha256"),
+    ])
+
     # conda recipes: version + PyPI sdist sha256.
     if pypi_sha256:
         up.apply("packaging/conda/recipe.yaml", [
@@ -306,7 +316,8 @@ def main():
     # Known locations with no in-repo hash to rotate.
     up.manual.append("flake.nix: src is the local tree, no hash to update")
     up.manual.append("nixpkgs pkgs/by-name/ii/iis-honeypot: external repo, "
-                     f"update version and hash there (tarball sha256 {tar['sha256']})")
+                     f"update version and hash there (tarball sha256 {tar['sha256']}, "
+                     f"SRI {sri})")
     up.manual.append("packaging/fedora/iis-honeypot.spec: version and changelog "
                      "are manual, no hash in spec")
 
