@@ -1,8 +1,10 @@
 # IoCs
 
-Updated as new attempts are logged. Last updated Dec 13, 2026. Honeypot port 8081.
+Updated as new attempts are logged. Last updated Dec 13, 2026. Two sensors on one VPS: honeypot port 8081, plus Angie web server logs on ports 80/443.
 
-Logs, with full request, headers, and response: [logs.json](logs.json)
+Combined Dec 9-13, 2026: roughly 2,948 attempts from 72 sources. Trend accelerating, Dec 13 was the largest day.
+
+Honeypot logs, with full request, headers, and response: [logs.json](logs.json). Representative samples for web server log sources are not in logs.json yet.
 
 ## CVE-2026-142748, NemesIIS
 
@@ -42,10 +44,45 @@ All eight source IPs reported to AbuseIPDB and Spamhaus, and listed in the OTX p
   - `x86_netfx4-aspnet_webadmin_4.0.9280.17035`
   - `x86_netfx4-aspnet_webadmin_4.0.15713.0`
 
+### Web server logs, ports 80/443
+
+Angie access logs on the same VPS. WinSxS path attempts, counted by grep, with a one-time backfill parse for source reporting.
+
+| Date | WinSxS hits |
+| --- | ---: |
+| Dec 8, 2026 and earlier | 0 |
+| Dec 9, 2026 | 436 |
+| Dec 10, 2026 | 30 |
+| Dec 11, 2026 | 335 |
+| Dec 12, 2026 | 639 |
+| Dec 13, 2026 | 1,118 |
+
+Backfill detected 2,552 attempts from 64 sources, Dec 9-13, 2026. Top sources:
+
+- 167.99.45.48, 539 attempts
+- 209.38.47.195, 539 attempts
+- 188.166.64.124, 539 attempts
+- 45.79.180.178, 70 attempts
+- 51.158.117.72, 70 attempts
+- 50.116.55.95, 52 attempts
+
+The three 539-attempt sources look like paired scanner nodes running the same list. Below them, many sources ran standard scan units of 42, 36, or 20 attempts. Dec 10 also had a distributed single-hit cluster across 45.130.83.x and 173.239.211.x.
+
+Other web log observations:
+
+- User-Agent `nemesiis-go` seen, probing `/owa/` paths, X-NemesIIS header variant.
+- 132.243.219.70 was seen on both sensors, honeypot and web server logs.
+- Sample responses were 301 and 404. Nothing executed, no ASP.NET present on the web server.
+- No X-Cmd, PowerShell, whoami, or malware download patterns in either sensor. Vulnerability checks and MachineName pulls only.
+
+Reporting, one-time backfill Dec 13, 2026: all 64 web log sources reported to AbuseIPDB and added to the OTX pulse. Spamhaus accepted 59, rate-limited 5 with HTTP 429, pending retry: 103.201.134.83, 189.84.99.242, 185.81.216.244, 94.72.114.233, 146.70.201.64.
+
+OTX pulse now holds about 72 IPs plus the CVE indicator: https://otx.alienvault.com/pulse/6b1f45fad6dccbd3f5a13ec1
+
 ## CVE-2026-145705, IIS2Bleed
 
 ### Counts
-- 0 hits in this log
+- 0 hits in the honeypot log
 
 ### Indicators
 - No indicators observed yet
@@ -53,7 +90,7 @@ All eight source IPs reported to AbuseIPDB and Spamhaus, and listed in the OTX p
 ## CVE-2026-105519
 
 ### Counts
-- 0 hits in this log
+- 0 hits in the honeypot log
 
 ### Indicators
 - No indicators observed yet
