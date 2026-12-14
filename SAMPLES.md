@@ -7,7 +7,7 @@ Logs, with full request, headers, and response: [logs.json](logs.json)
 ## CVE-2026-142748, NemesIIS
 
 ### Counts
-- 337 attempts, 325 payloads, 7 IPs
+- 341 attempts, 329 payloads, 8 IPs
 - 217.131.77.146, 92 payloads, Dec 10 13:30-13:34 CST
 - 65.108.137.221, 46 payloads, Dec 10 13:42 CST
 - 193.47.62.15, 84 payloads, Dec 11 05:19-06:01 CST
@@ -15,8 +15,9 @@ Logs, with full request, headers, and response: [logs.json](logs.json)
 - 132.243.219.70, 47 payloads, Dec 12 17:38 CST
 - 193.163.201.154, 54 payloads, Dec 13 00:04 CST
 - 13.231.13.76, 1 payload, Dec 13 01:43 CST
+- 149.104.111.81, 4 payloads, Dec 13 17:46 CST
 
-All seven source IPs reported to AbuseIPDB and Spamhaus.
+All eight source IPs reported to AbuseIPDB and Spamhaus.
 
 ### Indicators
 - User-Agents:
@@ -26,6 +27,7 @@ All seven source IPs reported to AbuseIPDB and Spamhaus.
   - `nemesiis-cve-2026-142748-c/1.0`
   - Rotating browser User-Agents, 19 unique in one burst
   - `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36`
+  - `Mozilla/5.0 (Windows NT 10.0; Win64; x64)`
 - Path pattern: `/(X(A))/` + WinSxS `ASP.NETWebAdminFiles/default.aspx` or WinSxS `default.aspx` + `/..?`
 - Marker header: `X-Marker: nemesiis-<hex>`, 8+ hex chars
 - Marker header variant: `X-NxD: <hex>`, body marker `Nx-z`, attempts to leak `System.Environment.MachineName`
