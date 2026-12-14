@@ -385,14 +385,24 @@ def _report_otx(ip, comment):
                     "kept in SAMPLES.md in the project repository."
                 ),
                 "public": True,
-                "TLP": "green",
+                "TLP": "white",
                 "tags": ["honeypot", "IIS", "NemesIIS", "CVE-2026-142748"],
                 "attack_ids": ["T1190", "T1595.002"],
                 "references": [
                     "https://github.com/gncnpk/nemesiis-honeypot",
                     "https://github.com/gncnpk/nemesiis-honeypot/blob/main/SAMPLES.md",
                 ],
-                "indicators": [indicator],
+                "indicators": [
+                    indicator,
+                    {
+                        "indicator": "CVE-2026-142748",
+                        "type": "CVE",
+                        "description": (
+                            "NemesIIS vulnerability exploited "
+                            "against the honeypot"
+                        ),
+                    },
+                ],
             },
         )
         created_id = str(
