@@ -253,6 +253,53 @@ def webshell_write(req: Request) -> Reply | None:
     return None
 
 
+def _vb_value(expr: str, req: Request, variables: dict[str, str]) -> str | None:
+    parts = re.split(r"\s*(?:&|\+)\s*", expr.strip().rstrip(";"))
+    output: list[str] = []
+    for part in parts:
+        part = part.strip().strip("()")
+        literal = re.fullmatch(r'["“]([A-Za-z0-9 ._:/\\-]{0,128})["”]', part)
+        if literal:
+            output.append(literal.group(1)); continue
+        folded = part.casefold()
+        if "environment.machinename" in folded or "dns.gethostname" in folded:
+            output.append(MACHINE.decode())
+        elif "environment.username" in folded or "windowsidentity.getcurrent" in folded:
+            output.append(IDENTITY.decode())
+        elif folded in variables:
+            output.append(variables[folded])
+        else:
+            header = re.search(r'request\.headers\(\s*["“]([A-Za-z0-9-]{1,64})["”]\s*\)', part, FLAGS)
+            if not header: return None
+            values = req.header_values(header.group(1))
+            if len(values) != 1 or not re.fullmatch(r"[A-Za-z0-9 ._:/\\-]{0,128}", values[0]): return None
+            output.append(values[0])
+    result = "".join(output)
+    return result if len(result) <= 512 else None
+
+
+def fake_vb(req: Request) -> Reply | None:
+    if "shared sub new" not in req.folded: return None
+    variables: dict[str, str] = {}; body: list[str] = []; headers: list[tuple[str, str]] = []
+    for statement in re.split(r"[\r\n\u2028;]+", req.text)[:200]:
+        header = re.search(r'response\.headers\(\s*["“]([A-Za-z0-9-]{1,64})["”]\s*\)\s*=\s*(.+)$', statement, FLAGS)
+        if header:
+            value = _vb_value(header.group(2), req, variables)
+            if value is not None and re.fullmatch(r"[A-Za-z0-9 ._:/\\-]{0,128}", value): headers.append((header.group(1), value))
+            continue
+        write = re.search(r'response\.write\(\s*(.+)\)\s*$', statement, FLAGS)
+        if write:
+            value = _vb_value(write.group(1), req, variables)
+            if value is not None: body.append(value)
+            continue
+        assignment = re.search(r'\b(?:dim\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$', statement, FLAGS)
+        if assignment:
+            value = _vb_value(assignment.group(2), req, variables)
+            if value is not None: variables[assignment.group(1).casefold()] = value
+    if body or headers: return Reply("".join(body).encode("ascii", "ignore"), tuple(headers))
+    return None
+
+
 def structural_fallback(req: Request) -> Reply | None:
     indicators = ("shared sub new", "httpcontext.current.response", "#if p=0")
     if all(item in req.folded for item in indicators):
@@ -286,6 +333,7 @@ RULES: tuple[Rule, ...] = (
     Rule("config-secrets", nemesiis_path, config_or_secrets),
     Rule("loader", nemesiis_path, loader),
     Rule("webshell-write", nemesiis_path, webshell_write),
+    Rule("fake-vb", nemesiis_path, fake_vb),
     Rule("structural-fallback", nemesiis_path, structural_fallback),
 )
 
