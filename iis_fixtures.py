@@ -1,0 +1,226 @@
+"""Ordered, low-interaction HTTP response fixtures.
+
+Rules inspect request data and return synthetic replies. They never execute
+request content, read host identity, or submit external reports.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+
+
+FLAGS = re.IGNORECASE | re.ASCII
+HTML = "text/html; charset=utf-8"
+MACHINE = b"WEB-FRONT-02"
+IDENTITY = b"web-front-02\\svc_web"
+RCE_BODY = b"NEMESIIS-RCE:" + MACHINE
+
+
+@dataclass(frozen=True)
+class Request:
+    path: str
+    target: str
+    headers: tuple[tuple[str, str], ...]
+    text: str
+    folded: str
+
+    @classmethod
+    def decoded(
+        cls,
+        path: str,
+        target: str,
+        headers: Iterable[tuple[str, str]],
+        body: bytes,
+    ) -> Request:
+        text = target + "\n" + body.decode("utf-8", errors="replace")
+        return cls(
+            path=path.casefold(),
+            target=target,
+            headers=tuple(headers),
+            text=text,
+            folded=text.casefold(),
+        )
+
+    def header_values(self, name: str) -> tuple[str, ...]:
+        wanted = name.casefold()
+        return tuple(
+            value
+            for key, value in self.headers
+            if key.casefold() == wanted
+        )
+
+
+@dataclass(frozen=True)
+class Reply:
+    body: bytes = b""
+    headers: tuple[tuple[str, str], ...] = ()
+    content_type: str = HTML
+    status: int = 200
+
+
+Scope = Callable[[Request], bool]
+Matcher = Callable[[Request], Reply | None]
+Renderer = Callable[[str], Reply]
+
+
+@dataclass(frozen=True)
+class Rule:
+    name: str
+    scope: Scope
+    match: Matcher
+
+
+@dataclass(frozen=True)
+class Hit:
+    name: str
+    reply: Reply
+
+
+def nemesiis_path(req: Request) -> bool:
+    known_path = (
+        "/winsxs/" in req.path
+        or "/asp.netwebadminfiles/default.aspx/" in req.path
+    )
+    return known_path and "/(x(a))/" in req.path
+
+
+def contains(indicator: str, reply: Reply) -> Matcher:
+    """Match an indicator in the decoded target or body."""
+    needle = indicator.casefold()
+
+    def match(req: Request) -> Reply | None:
+        return reply if needle in req.folded else None
+
+    return match
+
+
+def capture(pattern: re.Pattern[str], render: Renderer) -> Matcher:
+    """Render a reply from a bounded capture in the decoded target."""
+
+    def match(req: Request) -> Reply | None:
+        found = pattern.search(req.target)
+        return render(found.group(1)) if found else None
+
+    return match
+
+
+def assignment(header: str, value_pattern: str) -> re.Pattern[str]:
+    """Build an assignment matcher from trusted rule definitions."""
+    return re.compile(
+        rf'["“]{re.escape(header)}["”]\s*\)\s*=\s*["“]'
+        rf'{value_pattern}["”]',
+        FLAGS,
+    )
+
+
+MARKER = assignment("x-marker", r"nemesiis-([0-9a-f]{8,64})")
+MARKER_ASSIGNMENT = assignment("x-marker", r"([a-z0-9._-]{1,128})")
+NXD = assignment("x-nxd", r"([0-9a-f]{8,64})")
+WRITE_LITERAL = re.compile(
+    r'\br\.write\(\s*["“]([a-z0-9._-]{1,128})["”]\s*\)',
+    FLAGS,
+)
+TAG_HEADER = re.compile(r"x-[0-9a-f]{6}", FLAGS)
+TAG_LITERAL = re.compile(r'["“](R[0-9a-f]{6})["”]', FLAGS)
+
+# Compared as text only. Never pass a header to a shell.
+X_CMD_OBSERVED = re.compile(
+    r"cmd\.exe[ \t]+/c[ \t]+echo[ \t]+(HG[0-9a-f]{8})"
+    r"[ \t]+&&[ \t]+whoami",
+    FLAGS,
+)
+
+
+def marker_reply(token: str) -> Reply:
+    return Reply(headers=(("X-Marker", f"nemesiis-{token}"),))
+
+
+def assignment_reply(token: str) -> Reply:
+    return Reply(headers=(("X-Marker", token),))
+
+
+def nxd_reply(token: str) -> Reply:
+    return Reply(b"Nx-zD:" + MACHINE, (("X-NxD", token),))
+
+
+def literal_reply(token: str) -> Reply:
+    return Reply(token.encode("ascii"))
+
+
+def rotated_tag(req: Request) -> Reply | None:
+    tags = [
+        (name, value)
+        for name, value in req.headers
+        if TAG_HEADER.fullmatch(name)
+    ]
+    if len(tags) != 1:
+        return None
+
+    name, value = tags[0]
+    # This value goes into both an HTTP header and an HTML response.
+    # Reflect only a short token, not arbitrary text or markup.
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", value):
+        return None
+
+    markers = set(TAG_LITERAL.findall(req.text))
+    if len(markers) != 1:
+        return None
+
+    marker = next(iter(markers))
+    body = (marker + value).encode("ascii") + b":" + MACHINE
+    return Reply(body, ((name, value),))
+
+
+def x_cmd(req: Request) -> Reply | None:
+    if "x-cmd" not in req.folded or "wscript.shell" not in req.folded:
+        return None
+
+    values = req.header_values("X-Cmd")
+    if len(values) != 1:
+        return None
+
+    found = X_CMD_OBSERVED.fullmatch(values[0])
+    if found is None:
+        return None
+
+    marker = found.group(1).encode("ascii")
+    return Reply(marker + b"\r\n" + IDENTITY + b"\r\n")
+
+
+# First complete match wins. To add a fixture, add a rule here.
+# Give a different attack family its own path scope.
+RULES: tuple[Rule, ...] = (
+    Rule("x-cmd", nemesiis_path, x_cmd),
+    Rule(
+        "nemesiis-header",
+        nemesiis_path,
+        contains(
+            "x-nemesiis",
+            Reply(RCE_BODY, (("X-NemesIIS", "ac"),)),
+        ),
+    ),
+    Rule("nxd", nemesiis_path, capture(NXD, nxd_reply)),
+    Rule("rotated-tag", nemesiis_path, rotated_tag),
+    Rule("marker", nemesiis_path, capture(MARKER, marker_reply)),
+    Rule(
+        "marker-assignment",
+        nemesiis_path,
+        capture(MARKER_ASSIGNMENT, assignment_reply),
+    ),
+    Rule("rce-body", nemesiis_path, contains("nemesiis-rce:", Reply(RCE_BODY))),
+    Rule("write-literal", nemesiis_path, capture(WRITE_LITERAL, literal_reply)),
+)
+
+
+def find_fixture(
+    req: Request,
+    rules: Iterable[Rule] = RULES,
+) -> Hit | None:
+    for rule in rules:
+        if rule.scope(req):
+            reply = rule.match(req)
+            if reply is not None:
+                return Hit(rule.name, reply)
+    return None
