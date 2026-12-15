@@ -9,6 +9,7 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - 'iis-honeypot.py'
+      - 'iis_fixtures.py'
       - 'iisstart.png'
       - 'iis-honeypot.conf.example'
       - '.github/workflows/nix.yml'
