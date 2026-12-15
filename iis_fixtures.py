@@ -6,6 +6,7 @@ request content, read host identity, or submit external reports.
 
 from __future__ import annotations
 
+import base64
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -253,6 +254,36 @@ def webshell_write(req: Request) -> Reply | None:
     return None
 
 
+FAKE_FILES = {
+    "web.config": FAKE_CONFIG.decode(),
+    "appsettings.json": '{"ConnectionStrings":{"Default":"Server=SQL01;Database=App;User Id=svc_web;Password=FakePassword123!"}}',
+    "machine.config": FAKE_CONFIG.decode(),
+}
+FAKE_COMMANDS = {
+    "whoami": IDENTITY.decode(),
+    "hostname": MACHINE.decode(),
+    "ipconfig": "Windows IP Configuration\r\n   IPv4 Address. . . : 10.0.0.42",
+    "dir": " Directory of C:\\inetpub\\wwwroot\r\nweb.config  Default.aspx  bin",
+    "systeminfo": "Host Name: WEB-FRONT-02\r\nOS Name: Microsoft Windows Server 2022 Standard",
+}
+
+
+def _fake_api(expr: str) -> str | None:
+    folded = expr.casefold()
+    if "file.readalltext" in folded or "configurationmanager" in folded:
+        for name, content in FAKE_FILES.items():
+            if name in folded:
+                return content
+        return FAKE_CONFIG.decode()
+    if "directory.getfiles" in folded or "directory.getdirectories" in folded:
+        return "C:\\inetpub\\wwwroot\\web.config\r\nC:\\inetpub\\wwwroot\\Default.aspx\r\nC:\\inetpub\\wwwroot\\bin"
+    if "environment.getenvironmentvariable" in folded:
+        return "C:\\Windows"
+    if "webclient" in folded or "downloadstring" in folded or "downloaddata" in folded:
+        return "NEMESIIS-DL:OK:" + MACHINE.decode()
+    return None
+
+
 def _vb_value(expr: str, req: Request, variables: dict[str, str]) -> str | None:
     parts = re.split(r"\s*(?:&|\+)\s*", expr.strip().rstrip(";"))
     output: list[str] = []
@@ -262,6 +293,9 @@ def _vb_value(expr: str, req: Request, variables: dict[str, str]) -> str | None:
         if literal:
             output.append(literal.group(1)); continue
         folded = part.casefold()
+        api = _fake_api(part)
+        if api is not None:
+            output.append(api); continue
         if "environment.machinename" in folded or "dns.gethostname" in folded:
             output.append(MACHINE.decode())
         elif "environment.username" in folded or "windowsidentity.getcurrent" in folded:
@@ -292,6 +326,9 @@ def fake_vb(req: Request) -> Reply | None:
             value = _vb_value(write.group(1), req, variables)
             if value is not None: body.append(value)
             continue
+        command = re.search(r'(?:process\.start|wscript\.shell|createobject).*?(whoami|hostname|ipconfig|systeminfo|dir)\b', statement, FLAGS)
+        if command:
+            body.append(FAKE_COMMANDS[command.group(1).casefold()] + "\r\n"); continue
         assignment = re.search(r'\b(?:dim\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$', statement, FLAGS)
         if assignment:
             value = _vb_value(assignment.group(2), req, variables)
