@@ -40,7 +40,8 @@ class Request:
         headers: Iterable[tuple[str, str]],
         body: bytes,
     ) -> Request:
-        text = target + "\n" + body.decode("utf-8", errors="replace")
+        header_text = "\n".join(f"{key}: {value}" for key, value in headers)
+        text = target + "\n" + header_text + "\n" + body.decode("utf-8", errors="replace")
         return cls(
             path=path.casefold(),
             target=target,
@@ -252,6 +253,13 @@ def webshell_write(req: Request) -> Reply | None:
     return None
 
 
+def structural_fallback(req: Request) -> Reply | None:
+    indicators = ("shared sub new", "httpcontext.current.response", "#if p=0")
+    if all(item in req.folded for item in indicators):
+        return Reply(RCE_BODY)
+    return None
+
+
 # First complete match wins. To add a fixture, add a rule here.
 # Give a different attack family its own path scope.
 RULES: tuple[Rule, ...] = (
@@ -278,6 +286,7 @@ RULES: tuple[Rule, ...] = (
     Rule("config-secrets", nemesiis_path, config_or_secrets),
     Rule("loader", nemesiis_path, loader),
     Rule("webshell-write", nemesiis_path, webshell_write),
+    Rule("structural-fallback", nemesiis_path, structural_fallback),
 )
 
 
