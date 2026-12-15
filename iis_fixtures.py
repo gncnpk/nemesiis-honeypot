@@ -16,6 +16,12 @@ HTML = "text/html; charset=utf-8"
 MACHINE = b"WEB-FRONT-02"
 IDENTITY = b"web-front-02\\svc_web"
 RCE_BODY = b"NEMESIIS-RCE:" + MACHINE
+FAKE_CONFIG = (
+    b"<configuration><system.web>"
+    b"<machineKey validationKey=\"0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\" "
+    b"decryptionKey=\"0123456789ABCDEF0123456789ABCDEF\" validation=\"SHA1\" decryption=\"AES\" />"
+    b"</system.web></configuration>"
+)
 
 
 @dataclass(frozen=True)
@@ -189,6 +195,63 @@ def x_cmd(req: Request) -> Reply | None:
     return Reply(marker + b"\r\n" + IDENTITY + b"\r\n")
 
 
+def identity(req: Request) -> Reply | None:
+    indicators = (
+        "environment.machinename",
+        "dns.gethostname",
+        "windowsidentity.getcurrent",
+        "environment.username",
+        "environment.userdomainname",
+    )
+    if any(item in req.folded for item in indicators):
+        return Reply(IDENTITY + b"\r\n")
+    return None
+
+
+def config_or_secrets(req: Request) -> Reply | None:
+    indicators = (
+        "machinekey",
+        "web.config",
+        "appsettings",
+        "connectionstrings",
+        "readalltext",
+        "getenvironmentvariable",
+        "aws_access_key_id",
+        "azure_client_secret",
+    )
+    if any(item in req.folded for item in indicators):
+        return Reply(FAKE_CONFIG, content_type="text/xml; charset=utf-8")
+    return None
+
+
+def loader(req: Request) -> Reply | None:
+    indicators = (
+        "powershell",
+        "mshta",
+        "assembly.load",
+        "downloadstring",
+        "downloaddata",
+        "invoke-expression",
+        "invoke-webrequest",
+        "certutil",
+        "bitsadmin",
+        "x-atouxl",
+    )
+    if any(item in req.folded for item in indicators):
+        return Reply(b"NEMESIIS-DL:OK:" + MACHINE + b"\r\n")
+    return None
+
+
+def webshell_write(req: Request) -> Reply | None:
+    write_indicators = ("writealltext", "createfile", "filestream", "streamwriter")
+    shell_indicators = (".aspx", ".ashx", ".asmx", "webshell", "shell.aspx")
+    if any(item in req.folded for item in write_indicators) and any(
+        item in req.folded for item in shell_indicators
+    ):
+        return Reply(b"NEMESIIS-RUN:OK:" + MACHINE + b"\r\n")
+    return None
+
+
 # First complete match wins. To add a fixture, add a rule here.
 # Give a different attack family its own path scope.
 RULES: tuple[Rule, ...] = (
@@ -211,6 +274,10 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule("rce-body", nemesiis_path, contains("nemesiis-rce:", Reply(RCE_BODY))),
     Rule("write-literal", nemesiis_path, capture(WRITE_LITERAL, literal_reply)),
+    Rule("identity", nemesiis_path, identity),
+    Rule("config-secrets", nemesiis_path, config_or_secrets),
+    Rule("loader", nemesiis_path, loader),
+    Rule("webshell-write", nemesiis_path, webshell_write),
 )
 
 
