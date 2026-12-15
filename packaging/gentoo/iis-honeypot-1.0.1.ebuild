@@ -20,6 +20,7 @@ DEPEND="${RDEPEND}"
 
 src_install() {
 	python_doscript iis-honeypot.py
+	python_domodule iis_fixtures.py
 	dosym iis-honeypot.py /usr/bin/iis-honeypot
 	insinto /usr/share/iis-honeypot
 	doins iisstart.png iis-honeypot.conf.example

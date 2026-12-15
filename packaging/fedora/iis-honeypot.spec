@@ -25,6 +25,8 @@ Reporting is off by default.
 
 %install
 install -Dm755 iis-honeypot.py %{buildroot}%{_bindir}/iis-honeypot.py
+%{_bindir}/iis_fixtures.py
+install -Dm644 iis_fixtures.py %{buildroot}%{_bindir}/iis_fixtures.py
 install -Dm644 iisstart.png %{buildroot}%{_datadir}/iis-honeypot/iisstart.png
 install -Dm600 iis-honeypot.conf.example %{buildroot}%{_sysconfdir}/iis-honeypot.conf
 install -Dm644 packaging/iis-honeypot.service %{buildroot}%{_unitdir}/iis-honeypot.service
@@ -44,6 +46,7 @@ install -Dm644 SECURITY.md %{buildroot}%{_docdir}/%{name}/SECURITY.md
 %license LICENSE
 %doc README.md SECURITY.md
 %{_bindir}/iis-honeypot.py
+%{_bindir}/iis_fixtures.py
 %{_datadir}/iis-honeypot/iisstart.png
 %config(noreplace) %attr(0600,root,root) %{_sysconfdir}/iis-honeypot.conf
 %{_unitdir}/iis-honeypot.service

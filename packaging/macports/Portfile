@@ -30,6 +30,7 @@ build               {}
 
 destroot {
     xinstall -m 0755 ${worksrcpath}/iis-honeypot.py ${destroot}${prefix}/bin/iis-honeypot.py
+    xinstall -m 0644 ${worksrcpath}/iis_fixtures.py ${destroot}${prefix}/bin/iis_fixtures.py
     xinstall -m 0644 ${worksrcpath}/iisstart.png ${destroot}${prefix}/bin/iisstart.png
     set share ${destroot}${prefix}/share/iis-honeypot
     xinstall -d ${share}

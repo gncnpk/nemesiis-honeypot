@@ -1,6 +1,6 @@
 FROM python:3.13-alpine
 WORKDIR /app
-COPY iis-honeypot.py iisstart.png ./
+COPY iis-honeypot.py iis_fixtures.py iisstart.png ./
 RUN adduser -D honeypot && mkdir -p /var/log && chown honeypot /var/log /app
 USER honeypot
 EXPOSE 8081

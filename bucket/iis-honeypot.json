@@ -10,6 +10,7 @@
     "bin": [
         [
             "iis-honeypot.py",
+            "iis_fixtures.py",
             "iis-honeypot"
         ]
     ],

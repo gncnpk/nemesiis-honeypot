@@ -7,7 +7,7 @@ name = "iis-honeypot"
 version = "1.0.2"
 description = "Low-interaction IIS honeypot for defensive research and detection"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
   { name = "Gavin Phratsachack", email = "me@gnpk.zip" }
@@ -37,10 +37,12 @@ packages = ["iis_honeypot"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "iis-honeypot.py" = "iis_honeypot/iis-honeypot.py"
+"iis_fixtures.py" = "iis_honeypot/iis_fixtures.py"
 "iisstart.png" = "iis_honeypot/iisstart.png"
 "iis-honeypot.conf.example" = "iis_honeypot/iis-honeypot.conf.example"
 
 [tool.hatch.build.targets.sdist.force-include]
 "iis-honeypot.py" = "iis-honeypot.py"
+"iis_fixtures.py" = "iis_fixtures.py"
 "iisstart.png" = "iisstart.png"
 "iis-honeypot.conf.example" = "iis-honeypot.conf.example"

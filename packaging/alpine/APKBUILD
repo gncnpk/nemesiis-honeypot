@@ -15,11 +15,12 @@ source="$pkgname-$pkgver.tar.gz::https://github.com/gncnpk/nemesiis-honeypot/arc
 builddir="$srcdir/nemesiis-honeypot-$pkgver"
 
 check() {
-	python3 -m py_compile iis-honeypot.py
+	python3 -m py_compile iis-honeypot.py iis_fixtures.py
 }
 
 package() {
 	install -Dm755 iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot.py"
+	install -Dm644 iis_fixtures.py "$pkgdir/usr/bin/iis_fixtures.py"
 	ln -s iis-honeypot.py "$pkgdir/usr/bin/iis-honeypot"
 	install -Dm644 iisstart.png "$pkgdir/usr/share/iis-honeypot/iisstart.png"
 	install -Dm600 iis-honeypot.conf.example "$pkgdir/etc/iis-honeypot.conf"

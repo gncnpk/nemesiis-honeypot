@@ -268,7 +268,8 @@ journalctl -u iis-honeypot -f
 
 ## Files
 
-- `iis-honeypot.py` - the honeypot, Python 3 stdlib only, no dependencies
+- `iis-honeypot.py` - the honeypot server, Python 3.10+ stdlib only, no dependencies
+- `iis_fixtures.py` - ordered low-interaction response fixtures, keep beside `iis-honeypot.py`
 - `iis-honeypot.conf.example` - default config file, copy to `/etc/iis-honeypot.conf` and edit
 - `iisstart.png` - the real IIS 10 default page image, 960x600, Microsoft. The honeypot loads it from disk if present, otherwise it falls back to a 1x1 placeholder.
 - `SAMPLES.md` - IoCs and counts from this honeypot, updated as new attempts are logged

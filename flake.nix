@@ -18,6 +18,7 @@
           installPhase = ''
             runHook preInstall
             install -Dm755 iis-honeypot.py $out/bin/iis-honeypot.py
+            install -Dm644 iis_fixtures.py $out/bin/iis_fixtures.py
             install -Dm644 iisstart.png $out/share/iis-honeypot/iisstart.png
             install -Dm644 iisstart.png $out/bin/iisstart.png
             install -Dm644 iis-honeypot.conf.example $out/share/iis-honeypot/iis-honeypot.conf.example

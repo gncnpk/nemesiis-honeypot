@@ -9,7 +9,7 @@ class IisHoneypot < Formula
   depends_on "python@3.13"
 
   def install
-    bin.install "iis-honeypot.py"
+    bin.install "iis-honeypot.py", "iis_fixtures.py"
     pkgshare.install "iisstart.png"
     cp "iis-honeypot.conf.example", pkgshare/"iis-honeypot.conf.example"
     man1.install "iis-honeypot.1" if File.exist?("iis-honeypot.1")

@@ -19,6 +19,8 @@ depends:
 contents:
   - src: ./iis-honeypot.py
     dst: /usr/local/bin/iis-honeypot.py
+  - src: ./iis_fixtures.py
+    dst: /usr/local/bin/iis_fixtures.py
     file_info:
       mode: 0755
 

@@ -7,6 +7,7 @@ packages, Snap, and Homebrew all run identical code.
 import importlib.util
 import os
 import pathlib
+import sys
 
 _here = pathlib.Path(__file__).resolve().parent
 _candidates = [
@@ -15,6 +16,7 @@ _candidates = [
 ]
 _script = next((p for p in _candidates if p.is_file()), _candidates[0])
 
+sys.path.insert(0, str(_script.parent))
 _spec = importlib.util.spec_from_file_location("iis_honeypot_impl", _script)
 _impl = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_impl)

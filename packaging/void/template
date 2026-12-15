@@ -18,6 +18,7 @@ system_accounts="_iishoneypot"
 
 do_install() {
 	vinstall iis-honeypot.py 755 usr/bin iis-honeypot.py
+	vinstall iis_fixtures.py 644 usr/bin iis_fixtures.py
 	ln -s iis-honeypot.py ${DESTDIR}/usr/bin/iis-honeypot
 	vinstall iisstart.png 644 usr/share/iis-honeypot iisstart.png
 	vinstall iis-honeypot.conf.example 644 usr/share/iis-honeypot iis-honeypot.conf.example

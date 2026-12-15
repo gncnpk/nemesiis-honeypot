@@ -28,6 +28,7 @@
                     (bin (string-append out "/bin"))
                     (share (string-append out "/share/iis-honeypot")))
                (install-file "iis-honeypot.py" bin)
+               (install-file "iis_fixtures.py" bin)
                (chmod (string-append bin "/iis-honeypot.py") #o755)
                (symlink (string-append bin "/iis-honeypot.py")
                         (string-append bin "/iis-honeypot"))

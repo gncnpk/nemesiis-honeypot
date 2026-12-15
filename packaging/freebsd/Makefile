@@ -24,6 +24,7 @@ NO_ARCH=	yes
 
 PLIST_FILES=	bin/iis-honeypot \
 		bin/iis-honeypot.py \
+		bin/iis_fixtures.py \
 		share/iis-honeypot/iisstart.png \
 		share/iis-honeypot/iis-honeypot.conf.example \
 		share/man/man1/iis-honeypot.1.gz \
@@ -31,6 +32,7 @@ PLIST_FILES=	bin/iis-honeypot \
 
 do-install:
 	${INSTALL_SCRIPT} ${WRKSRC}/iis-honeypot.py ${STAGEDIR}${PREFIX}/bin/iis-honeypot.py
+	${INSTALL_DATA} ${WRKSRC}/iis_fixtures.py ${STAGEDIR}${PREFIX}/bin/iis_fixtures.py
 	${RLN} ${STAGEDIR}${PREFIX}/bin/iis-honeypot.py ${STAGEDIR}${PREFIX}/bin/iis-honeypot
 	${MKDIR} ${STAGEDIR}${PREFIX}/share/iis-honeypot
 	${INSTALL_DATA} ${WRKSRC}/iisstart.png ${STAGEDIR}${PREFIX}/share/iis-honeypot/iisstart.png
