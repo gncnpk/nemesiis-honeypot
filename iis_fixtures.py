@@ -281,13 +281,13 @@ def _vb_value(expr: str, req: Request, variables: dict[str, str]) -> str | None:
 def fake_vb(req: Request) -> Reply | None:
     if "shared sub new" not in req.folded: return None
     variables: dict[str, str] = {}; body: list[str] = []; headers: list[tuple[str, str]] = []
-    for statement in re.split(r"[\r\n\u2028;]+", req.text)[:200]:
-        header = re.search(r'response\.headers\(\s*["“]([A-Za-z0-9-]{1,64})["”]\s*\)\s*=\s*(.+)$', statement, FLAGS)
+    for statement in re.split(r"[\r\n\u2028;:]+", req.text)[:200]:
+        header = re.search(r'(?:response|r)\.headers\(\s*["“]([A-Za-z0-9-]{1,64})["”]\s*\)\s*=\s*(.+)$', statement, FLAGS)
         if header:
             value = _vb_value(header.group(2), req, variables)
             if value is not None and re.fullmatch(r"[A-Za-z0-9 ._:/\\-]{0,128}", value): headers.append((header.group(1), value))
             continue
-        write = re.search(r'response\.write\(\s*(.+)\)\s*$', statement, FLAGS)
+        write = re.search(r'(?:response|r)\.write\(\s*(.+)\)\s*$', statement, FLAGS)
         if write:
             value = _vb_value(write.group(1), req, variables)
             if value is not None: body.append(value)
