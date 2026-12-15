@@ -19,7 +19,7 @@ Blue teamers can use these to write detections, Sigma, Suricata, KQL, or Splunk 
 - Returns `Server: Microsoft-IIS/10.0`, `X-Powered-By: ASP.NET`, `X-AspNet-Version: 4.0.30319`
 - Logs every request as JSON to stdout and `/var/log/iis-honeypot.log`
 - Flags likely NemesIIS / Exchange / SharePoint probes: `.aspx`, `.ashx`, `.asmx`, `/owa`, `/ecp`, `/exchange`, `/ews`, `/_layouts`, `/sharepoint`, `/aspnet_client`, `/app_code`, runtime compilation, `__VIEWSTATE`, autodiscover, PowerShell, and more
-- Echoes NemesIIS scanner markers back, without running anything. 1.0.2 refactored fixture selection and token handling for new attacker variants seen Dec 11-12, including X-Marker, X-NxD, NEMESIIS-RCE, and X-NemesIIS styles, returning realistic fixture responses based on the 5 observed request variants in logs.json, dynamic headers/body a vulnerable IIS server would produce. Scanners checking for their marker see a hit. Injected code is never executed.
+- Echoes NemesIIS scanner markers back, without running anything. 1.0.3 refactored fixture selection and token handling for new attacker variants seen Dec 11-12, including X-Marker, X-NxD, NEMESIIS-RCE, and X-NemesIIS styles, returning realistic fixture responses based on the 5 observed request variants in logs.json, dynamic headers/body a vulnerable IIS server would produce. Scanners checking for their marker see a hit. Injected code is never executed.
 - Flags IIS2Bleed CVE-2026-145705 attempts in the log as `iis2bleed_likely`, requests for `WEB~1.CON` or a `.config` file with a Range header. Detection only, this honeypot is HTTP/1.1 only, no HTTP/2, no HTTP.sys, and has no real web.config or machineKey to leak. A `WEB~1.CON` request with a Range header returns 206 with a fake, obviously fake web.config, no real machineKey.
 - Flags CVE-2026-105519 attempts in the log as `cve_2026_105519_likely`, a cookieless `/(X(A))/` segment followed by `/..?` or `/..;` without a NemesIIS payload. NemesIIS requests are excluded from this flag, they already use the same trick. A fake protected endpoint, `/admin`, normally returns 302 to `/login.aspx`, but returns 200 with a fake admin page if a 105519 bypass pattern targets admin, so the bypass is visible as a 200.
 - Logs every request as JSON with `path`, `decoded_path`, `headers`, `raw_request`, `exploit_type`, `response_status`, and `response_marker`. Exploit attempts, NemesIIS, IIS2Bleed, or CVE-2026-105519, are also written in full to a rotating log, `/var/log/iis-honeypot-exploits.log`, 10 MB per file, 5 backups, so you can read full requests without sifting through every Censys / secretscan hit.
@@ -143,9 +143,9 @@ Download the package for your distro and `SHA256SUMS` from the [latest release](
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt install ./iis-honeypot_1.0.2_all.deb        # Debian / Ubuntu
-sudo dnf install ./iis-honeypot-1.0.2-1.noarch.rpm   # Fedora / RHEL
-sudo apk add --allow-untrusted ./iis-honeypot_1.0.2_noarch.apk  # Alpine
+sudo apt install ./iis-honeypot_1.0.3_all.deb        # Debian / Ubuntu
+sudo dnf install ./iis-honeypot-1.0.3-1.noarch.rpm   # Fedora / RHEL
+sudo apk add --allow-untrusted ./iis-honeypot_1.0.3_noarch.apk  # Alpine
 ```
 
 Alpine aports, MacPorts, and Guix submissions are pending review. Gentoo ebuild is in `packaging/gentoo/` for your own overlay, GURU declined it as out of scope. Void template is in `packaging/void/` for a Void user to adopt, Void declined upstream-maintained submission. Arch AUR registration is currently closed, PKGBUILD is in `packaging/arch/PKGBUILD`. FreeBSD port files are in `packaging/freebsd/`, submission pending account confirmation.

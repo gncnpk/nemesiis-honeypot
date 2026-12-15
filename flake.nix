@@ -12,7 +12,7 @@
         pkgs = nixpkgs.legacyPackages.${system};
         iis-honeypot = pkgs.stdenvNoCC.mkDerivation {
           pname = "iis-honeypot";
-          version = "1.0.2";
+          version = "1.0.3";
           src = ./.;
           dontBuild = true;
           installPhase = ''

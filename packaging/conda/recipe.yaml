@@ -1,6 +1,6 @@
 context:
   name: iis-honeypot
-  version: "1.0.2"
+  version: "1.0.3"
   # python_min comes from conda-forge pinning. The package supports
   # Python >=3.9, older than the conda-forge minimum, so no override.
 

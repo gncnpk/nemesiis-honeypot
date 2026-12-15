@@ -1,5 +1,5 @@
 Name:           iis-honeypot
-Version:        1.0.2
+Version:        1.0.3
 Release:        1%{?dist}
 Summary:        Low-interaction IIS honeypot for defensive research and detection
 
@@ -52,7 +52,7 @@ install -Dm644 SECURITY.md %{buildroot}%{_docdir}/%{name}/SECURITY.md
 %{_unitdir}/iis-honeypot.service
 
 %changelog
-* Fri Dec 11 2026 Gavin Phratsachack <me@gnpk.zip> - 1.0.2-1
+* Fri Dec 11 2026 Gavin Phratsachack <me@gnpk.zip> - 1.0.3-1
 - Find iisstart.png next to script and in share directory
 - Add PyPI, Scoop, winget, Nix, Snap, Homebrew packaging
 

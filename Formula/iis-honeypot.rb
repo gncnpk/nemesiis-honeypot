@@ -1,7 +1,7 @@
 class IisHoneypot < Formula
   desc "Low-interaction IIS honeypot for defensive research and detection"
   homepage "https://github.com/gncnpk/nemesiis-honeypot"
-  url "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.2.tar.gz"
+  url "https://github.com/gncnpk/nemesiis-honeypot/archive/refs/tags/v1.0.3.tar.gz"
   sha256 "e47ec4f2d4716d393502c8c771f6312bf0e74311f9c3013ae2a781d8ece7edf0"
   license "MIT"
   head "https://github.com/gncnpk/nemesiis-honeypot.git", branch: "main"

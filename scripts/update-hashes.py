@@ -6,7 +6,7 @@ release asset, and reads the PyPI sdist digest, then rewrites every in-repo
 hash location it knows how to handle. Stdlib only.
 
 Usage:
-    python3 scripts/update-hashes.py 1.0.2 [--dry-run] [--root DIR]
+    python3 scripts/update-hashes.py 1.0.3 [--dry-run] [--root DIR]
                                      [--skip-windows] [--skip-pypi]
 
 Exit code is 0 when every handled file is up to date or was updated,

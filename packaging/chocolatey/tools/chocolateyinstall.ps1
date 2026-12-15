@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $toolsDir = "$(Split-Path -parent $MyInvocation.MyCommand.Definition)"
-$url = 'https://github.com/gncnpk/nemesiis-honeypot/releases/download/v1.0.2/iis-honeypot-windows.zip'
+$url = 'https://github.com/gncnpk/nemesiis-honeypot/releases/download/v1.0.3/iis-honeypot-windows.zip'
 $checksum = 'beb20e6fcdf65f34d12c8b6c0fdfdd17fb509e3df241b4f71e1d6a2a6460f085'
 $packageArgs = @{
   packageName   = $env:ChocolateyPackageName

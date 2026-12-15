@@ -7,7 +7,7 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "iis-honeypot";
-  version = "1.0.2";
+  version = "1.0.3";
 
   # NUR package expression, evaluated via the root default.nix wrapper.
   # installPhase mirrors flake.nix; keep the two in sync when install

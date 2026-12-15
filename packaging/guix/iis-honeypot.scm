@@ -8,7 +8,7 @@
 (define-public iis-honeypot
   (package
     (name "iis-honeypot")
-    (version "1.0.2")
+    (version "1.0.3")
     (source
      (origin
        (method url-fetch)
