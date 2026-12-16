@@ -31,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_LOG = "/var/log/iis-honeypot.log"
 DEFAULT_DETECTIONS = "/var/log/iis-honeypot-exploits.log"
 DEFAULT_OTX_STATE = "/var/log/iis-honeypot-otx-state.json"
+DEFAULT_ABUSECH_STATE = "/var/log/iis-honeypot-abusech-state.json"
 OTX_BASE = "https://otx.alienvault.com/api/v1/pulses"
 
 SUSPICIOUS = (
@@ -96,6 +97,10 @@ def load_settings():
             "otx": setting("otx_api_key"),
             "pulse": setting("otx_pulse_id"),
             "state": setting("otx_state_file", DEFAULT_OTX_STATE),
+            "abusech": setting("abusech_auth_key"),
+            "abusech_state": setting(
+                "abusech_state_file", DEFAULT_ABUSECH_STATE
+            ),
         }
     except (OSError, ValueError, configparser.Error) as exc:
         parser.error(str(exc))
@@ -175,6 +180,57 @@ def api_request(url, *, method, headers, data=None):
         return response.status, response.read()
 
 
+DOWNLOAD_CONTEXT = (
+    "downloadfile", "downloadstring", "webclient", "invoke-webrequest",
+    "invoke-expression", "certutil", "bitsadmin", "start-process",
+    "curl ", "wget ", "powershell",
+)
+PAYLOAD_SUFFIXES = (
+    ".exe", ".dll", ".ps1", ".bat", ".cmd", ".vbs", ".js", ".hta", ".msi",
+)
+
+
+def download_urls(target, headers, body):
+    """Extract payload-delivery URLs from an exploit request.
+
+    User-Agent, Referer, and Host are excluded so scanner attribution URLs
+    are never submitted as malware. A URL needs download/execute context or
+    a payload-file suffix.
+    """
+    selected_headers = "\n".join(
+        str(value) for name, value in headers
+        if name.casefold() not in {"user-agent", "referer", "host"}
+    )
+    text = unquote(
+        target + "\n" + selected_headers + "\n"
+        + body.decode("utf-8", "replace")
+    )
+    lowered = text.casefold()
+    has_context = any(token in lowered for token in DOWNLOAD_CONTEXT)
+    found = []
+    for match in re.finditer(r"https?://[^\s\"'<>\)\]}]+", text, re.I):
+        url = match[0].rstrip(".,;:")
+        parts = urlparse(url)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            continue
+        host = parts.hostname.casefold()
+        if host in {"localhost"} or host.endswith(".local"):
+            continue
+        try:
+            if not ipaddress.ip_address(host).is_global:
+                continue
+        except ValueError:
+            if "." not in host:
+                continue
+        if not has_context and not parts.path.casefold().endswith(
+            PAYLOAD_SUFFIXES
+        ):
+            continue
+        if url not in found:
+            found.append(url)
+    return found
+
+
 class Reporter:
     """Optional external reporting, independent of fixture selection."""
 
@@ -184,16 +240,21 @@ class Reporter:
         self.seen = {}
         self.lock = threading.Lock()
         self.otx_lock = threading.Lock()
+        self.abusech_lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(4)
 
-    def submit(self, ip, kind, target):
+    def submit(self, ip, kind, target, headers=(), body=b""):
         if not self.cfg["enabled"] or not kind:
             return
         services = [
             name for name in ("abuseipdb", "spamhaus", "otx")
             if self.cfg[name]
         ]
-        if not services:
+        urls = (
+            download_urls(target, headers, body)
+            if self.cfg.get("abusech") else []
+        )
+        if not services and not urls:
             return
         try:
             if not ipaddress.ip_address(ip).is_global:
@@ -208,9 +269,13 @@ class Reporter:
                 if expiry > now
             }
             key = (ip, kind)
-            if key in self.seen or not self.slots.acquire(blocking=False):
+            ip_due = bool(services and key not in self.seen)
+            if not ip_due and not urls:
                 return
-            self.seen[key] = now + max(0, self.cfg["dedup"])
+            if not self.slots.acquire(blocking=False):
+                return
+            if ip_due:
+                self.seen[key] = now + max(0, self.cfg["dedup"])
 
         comment = f"IIS honeypot observed a request matching {kind} indicators"
         if kind == "nemesiis":
@@ -219,11 +284,11 @@ class Reporter:
                 comment += f", marker nemesiis-{marker[1].lower()}"
         threading.Thread(
             target=self._worker,
-            args=(services, ip, kind, comment),
+            args=(services if ip_due else [], ip, kind, comment, urls),
             daemon=True,
         ).start()
 
-    def _worker(self, services, ip, kind, comment):
+    def _worker(self, services, ip, kind, comment, urls=()):
         try:
             for service in services:
                 event = {"report": service, "src": ip, "exploit_type": kind}
@@ -235,8 +300,94 @@ class Reporter:
                 except Exception as exc:
                     event.update(status="failed", error=str(exc)[:200])
                 self.log.write(event)
+            for url in urls:
+                self._abusech(ip, kind, url)
         finally:
             self.slots.release()
+
+    def _abusech(self, ip, kind, url):
+        with self.abusech_lock:
+            state_path = Path(self.cfg["abusech_state"])
+            try:
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+                known = set(state.get("urls", []))
+            except (FileNotFoundError, ValueError, AttributeError):
+                known = set()
+            if url in known:
+                return
+            headers = {
+                "Auth-Key": self.cfg["abusech"],
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            }
+            submissions = (
+                ("urlhaus", "https://urlhaus.abuse.ch/api/", {
+                    "anonymous": "0",
+                    "submission": [{
+                        "url": url,
+                        "threat": "malware_download",
+                        "tags": ["nemesiis", "cve-2026-142748", "exe"],
+                    }],
+                }),
+                ("threatfox", "https://threatfox-api.abuse.ch/api/v1/", {
+                    "query": "submit_ioc",
+                    "threat_type": "payload_delivery",
+                    "ioc_type": "url",
+                    "malware": "unknown",
+                    "confidence_level": 90,
+                    "is_compromised": "False",
+                    "reference": (
+                        "https://github.com/gncnpk/nemesiis-honeypot"
+                    ),
+                    "comment": (
+                        f"IIS honeypot {kind} exploit from {ip} attempted "
+                        "to download and execute this payload URL. "
+                        "Honeypot did not download or execute it."
+                    ),
+                    "anonymous": 0,
+                    "tags": ["nemesiis", "cve-2026-142748", "iis"],
+                    "iocs": [url],
+                }),
+            )
+            completed = True
+            for service, endpoint, payload in submissions:
+                event = {
+                    "report": service, "src": ip,
+                    "exploit_type": kind, "url": url,
+                }
+                try:
+                    status, raw = api_request(
+                        endpoint, method="POST", headers=headers,
+                        data=json.dumps(payload).encode(),
+                    )
+                    text = raw.decode("utf-8", "replace")
+                    event["http_status"] = status
+                    if "already_known" in text:
+                        event["status"] = "already_known"
+                    elif '"duplicated"' in text and url in text:
+                        event["status"] = "duplicated"
+                    elif service == "threatfox":
+                        result = json.loads(text)
+                        if result.get("query_status") != "ok":
+                            raise RuntimeError(text[:200])
+                        event["status"] = "ok"
+                    elif "user_unknown" in text or "error" in text.lower():
+                        raise RuntimeError(text[:200])
+                    else:
+                        event["status"] = "ok"
+                except Exception as exc:
+                    completed = False
+                    event.update(status="failed", error=str(exc)[:200])
+                self.log.write(event)
+            if completed:
+                known.add(url)
+                state_path.parent.mkdir(parents=True, exist_ok=True)
+                temp = state_path.with_suffix(state_path.suffix + ".tmp")
+                temp.write_text(
+                    json.dumps({"urls": sorted(known)}), encoding="utf-8"
+                )
+                temp.chmod(0o600)
+                temp.replace(state_path)
 
     def _send(self, service, ip, comment):
         if service == "otx":
@@ -592,7 +743,7 @@ class Handler(BaseHTTPRequestHandler):
             },
             detection=bool(kind or hit),
         )
-        self.reporter.submit(src, kind, target)
+        self.reporter.submit(src, kind, target, self.headers.items(), data)
 
         self.send_response(reply.status)
         self.send_header("X-Powered-By", "ASP.NET")

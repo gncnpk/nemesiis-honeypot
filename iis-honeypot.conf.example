@@ -19,7 +19,7 @@ log_path = /var/log/iis-honeypot.log
 [reporting]
 # Off by default. Set to true only if you want the honeypot to
 # report real NemesIIS exploit attempts to AbuseIPDB, Spamhaus,
-# and AlienVault OTX.
+# AlienVault OTX, and abuse.ch URLhaus/ThreatFox.
 # Only an actual exploit payload is reported, once per IP per 24h.
 # Plain .aspx 404s, Censys 404 tests, and generic sweeps are not.
 enabled = false
@@ -55,3 +55,15 @@ otx_pulse_id =
 # persistently and an IP is never added to the pulse twice.
 # The directory must be writable by the honeypot user.
 otx_state_file = /var/log/iis-honeypot-otx-state.json
+
+# abuse.ch Auth-Key. Get one at https://auth.abuse.ch and log in
+# once at https://urlhaus.abuse.ch/login/ and
+# https://threatfox.abuse.ch/login/ so both profiles exist.
+# Leave blank to skip abuse.ch. Only payload-download URLs found
+# in a real exploit request are submitted, never scanner URLs from
+# User-Agent or Referer headers.
+abusech_auth_key =
+
+# Persistent abuse.ch URL dedupe state. Directory must be writable
+# by the honeypot user.
+abusech_state_file = /var/log/iis-honeypot-abusech-state.json
