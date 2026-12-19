@@ -94,6 +94,15 @@ def nemesiis_path(req: Request) -> bool:
     return known_path and "/(x(a))/" in req.path
 
 
+def chanjet_identity_scope(req: Request) -> bool:
+    return (
+        "/(x(a))/" in req.path
+        and "shared sub new" in req.folded
+        and "httpcontext.current.response" in req.folded
+        and "environment.username" in req.folded
+    )
+
+
 def contains(indicator: str, reply: Reply) -> Matcher:
     """Match an indicator in the decoded target or body."""
     needle = indicator.casefold()
@@ -367,6 +376,7 @@ RULES: tuple[Rule, ...] = (
     Rule("rce-body", nemesiis_path, contains("nemesiis-rce:", Reply(RCE_BODY))),
     Rule("write-literal", nemesiis_path, capture(WRITE_LITERAL, literal_reply)),
     Rule("identity", nemesiis_path, identity),
+    Rule("chanjet-identity", chanjet_identity_scope, identity),
     Rule("config-secrets", nemesiis_path, config_or_secrets),
     Rule("loader", nemesiis_path, loader),
     Rule("webshell-write", nemesiis_path, webshell_write),
