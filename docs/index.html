@@ -7,7 +7,7 @@ body{font-family:system-ui,sans-serif;max-width:1040px;margin:40px auto;padding:
 h1{font-size:32px;margin:0 0 4px}.sub{color:#555;margin:0 0 28px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:24px 0}
 .stat{border:1px solid #ddd;padding:16px}.stat b{font-size:32px;display:block}
-.bar{cursor:pointer}.bar:hover,.bar:focus,.bar.pinned{outline:2px solid #b42318}tr.hl td{background:#fff1f0}@media(prefers-color-scheme:dark){tr.hl td{background:#3a1512}}.bar{display:grid;grid-template-columns:150px 1fr 50px;gap:10px;align-items:center;margin:6px 0;font-family:ui-monospace,monospace;font-size:14px}
+.bar{cursor:pointer}.bar:hover,.bar:focus,.bar.pinned{outline:2px solid #b42318}tr.hl td{background:#fff1f0}.bar.hl{outline:2px solid #b42318;background:#fff1f0}tr[data-method]{cursor:pointer}@media(prefers-color-scheme:dark){tr.hl td{background:#3a1512}}.bar{display:grid;grid-template-columns:150px 1fr 50px;gap:10px;align-items:center;margin:6px 0;font-family:ui-monospace,monospace;font-size:14px}
 .track{background:#eee;height:18px}.fill{background:#b42318;height:100%}
 code{background:#f3f3f3;padding:2px 5px;word-break:break-all}
 table{border-collapse:collapse;width:100%;font-size:14px;margin:16px 0}th,td{border:1px solid #ddd;padding:8px;text-align:left;vertical-align:top}th{background:#f6f6f6}.stage{white-space:nowrap;font-weight:600}
@@ -61,12 +61,19 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:16px 0}th,td{bor
 <p>No malware binaries, no payload files or archives. Malware download URLs as defanged text only, for example <code>hxxp://203.0.113.10/payload.dat</code>, hashes are welcome. Full instructions in the <a href="https://github.com/gncnpk/nemesiis-honeypot#share-your-logs">README</a>.</p>
 <p><a href="../SAMPLES.md">observations</a> · <a href="../logs.json">logs.json</a> · <a href="https://github.com/gncnpk/nemesiis-honeypot">repo</a></p>
 <script>
-let pinned=null;
+let pinned=null,pinnedRow=null;
 function highlight(b){const ms=b.dataset.methods.split(' ');document.querySelectorAll('tr[data-method]').forEach(r=>r.classList.toggle('hl',ms.includes(r.dataset.method)))}
-function clearHl(){document.querySelectorAll('tr.hl').forEach(r=>r.classList.remove('hl'))}
+function highlightBars(r){document.querySelectorAll('.bar').forEach(b=>b.classList.toggle('hl',b.dataset.methods.split(' ').includes(r.dataset.method)))}
+function clearHl(){document.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'))}
+function restore(){clearHl();if(pinned)highlight(pinned);if(pinnedRow)highlightBars(pinnedRow)}
 document.querySelectorAll('.bar').forEach(b=>{
- b.addEventListener('mouseenter',()=>highlight(b));
- b.addEventListener('mouseleave',()=>pinned?highlight(pinned):clearHl());
- b.addEventListener('click',e=>{e.preventDefault();if(pinned===b){pinned=null;b.classList.remove('pinned');clearHl()}else{document.querySelectorAll('.bar.pinned').forEach(x=>x.classList.remove('pinned'));pinned=b;b.classList.add('pinned');highlight(b)}});
+ b.addEventListener('mouseenter',()=>{clearHl();highlight(b)});
+ b.addEventListener('mouseleave',restore);
+ b.addEventListener('click',e=>{e.preventDefault();if(pinned===b){pinned=null;b.classList.remove('pinned')}else{document.querySelectorAll('.bar.pinned').forEach(x=>x.classList.remove('pinned'));pinned=b;b.classList.add('pinned')}restore()});
+});
+document.querySelectorAll('tr[data-method]').forEach(r=>{
+ r.addEventListener('mouseenter',()=>{clearHl();r.classList.add('hl');highlightBars(r)});
+ r.addEventListener('mouseleave',restore);
+ r.addEventListener('click',()=>{if(pinnedRow===r){pinnedRow=null;r.classList.remove('pinned')}else{document.querySelectorAll('tr.pinned').forEach(x=>x.classList.remove('pinned'));pinnedRow=r;r.classList.add('pinned')}restore();if(pinnedRow){pinnedRow.classList.add('hl');highlightBars(pinnedRow)}});
 });
 </script><p>Easy cleanup: <code>python3 scripts/strip-private-info.py your-logs.json &gt; cleaned.json</code> redacts auth, cookie, token and password fields and defangs URLs before you submit.</p></body></html>
